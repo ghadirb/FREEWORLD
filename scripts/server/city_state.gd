@@ -24,6 +24,7 @@ const Family = preload("res://scripts/server/family.gd")
 const Attractions = preload("res://scripts/server/attractions.gd")
 const SpeciesBook = preload("res://scripts/server/species_book.gd")
 const CharAI = preload("res://scripts/server/char_ai.gd")
+const CharDanger = preload("res://scripts/server/char_danger.gd")
 const CharCreator = preload("res://scripts/server/char_creator.gd")
 const Book = preload("res://scripts/server/book.gd")
 
@@ -1190,7 +1191,8 @@ func wild_step(dt: float, exposed: Dictionary, in_mine: Dictionary = {}) -> Dict
 		gear_cache[name] = g
 		players.append({"name": name, "pos": exposed[name], "dmg": int(FWConst.GEAR_WEAPON_DAMAGE[int(g["weapon"])]), "range": float(FWConst.GEAR_WEAPON_RANGE[int(g["weapon"])]), "cd": float(FWConst.GEAR_WEAPON_CD[int(g["weapon"])]), "armor": float(FWConst.GEAR_ARMOR_REDUCE[int(g["armor"])])})
 	var sp := spawn_position()
-	var res: Dictionary = wild.step(dt, players, Wild.is_night(world_time), Callable(self, "_wild_land"), Vector2(sp.x, sp.z), not creative)
+	var res: Dictionary = wild.step(dt, players, Wild.is_night(world_time), Callable(self, "_wild_land"), Vector2(sp.x, sp.z), not creative, CharDanger.exposed(self))
+	CharDanger.apply(self, res["hurt_chars"], res["char_kills"])   # شخصیت‌ها هم هدف دشمن شبانه‌اند؛ می‌گریزند، پناه می‌گیرند یا می‌جنگند
 	res["hurt"].append_array(CharRaid.step(self, dt, players))   # شخصیت‌های دشمنِ بازیکن (جنگ علیه بازیکن)
 	var out := {"send": bool(res["send"]), "vitals": [], "died": [], "kills": res["kills"], "inv": [], "money": [], "cave_send": []}
 	# سیاه‌چال معدن‌ها: in_mine = {نام: {"mine": شناسه، "pos": Vector2 محلی}}؛ در جهان خلاقانه دشمنی نیست.

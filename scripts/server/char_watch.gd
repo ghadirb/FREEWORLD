@@ -5,6 +5,7 @@ extends RefCounted
 const CharAI = preload("res://scripts/server/char_ai.gd")
 const Memory = preload("res://scripts/server/char_memory.gd")
 const War = preload("res://scripts/server/char_war.gd")
+const Danger = preload("res://scripts/server/char_danger.gd")
 
 const ROSTER_MAX := 24
 const LOG_SHOWN := 12
@@ -25,6 +26,9 @@ static func activity(cs, npc: Dictionary) -> Dictionary:
 		return {"code": "off", "type": ""}
 	if War.retreating(npc):
 		return {"code": "retreat", "type": ""}
+	var dm: String = Danger.mode_of(npc)
+	if dm != "":
+		return {"code": "night_" + dm, "type": ""}
 	var plan: Array = ai["plan"]
 	if plan.is_empty():
 		return {"code": "think", "type": ""}

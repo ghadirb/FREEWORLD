@@ -2214,7 +2214,7 @@ func _sync_remote(_dt: float) -> void:
 static func ai_marker_text(act: String) -> String:
 	var parts := act.split(":")
 	var code: String = parts[0]
-	var icon: String = {"build": "🔨", "gather": "⛏", "collect": "📦", "sell_all": "💰", "explore": "🧭", "wait": "💤", "think": "💭", "march": "⚔", "retreat": "🏳", "off": "⏸"}.get(code, "•")
+	var icon: String = {"build": "🔨", "gather": "⛏", "collect": "📦", "sell_all": "💰", "explore": "🧭", "wait": "💤", "think": "💭", "march": "⚔", "retreat": "🏳", "night_flee": "🏃", "night_fight": "🗡", "night_shelter": "🛖", "off": "⏸"}.get(code, "•")
 	var t: String = Loc.t("ai_act_" + code)
 	if code == "build" and parts.size() > 1 and Loc.t("type_" + parts[1]) != "type_" + parts[1]:
 		t += " " + Loc.t("type_" + parts[1])

@@ -21,9 +21,11 @@ static func is_night(world_time: float) -> bool:
 
 ## players: [{name, pos: Vector2, dmg: int, armor: float (کاهش ۰..۱)}] فقط بازیکنانی که در معرض دشمن‌اند (بیرون، بی‌بازی).
 ## land: Callable(x, z) → bool. center: نقطهٔ امن. enabled: false یعنی جهان بدون دشمن (خلاقانه).
-## خروجی: {"hurt": [{name, amount}], "kills": [{name, kind, money, drop}], "changed": bool, "send": bool}
-func step(dt: float, players: Array, night: bool, land: Callable, center: Vector2, enabled: bool) -> Dictionary:
-	var out := {"hurt": [], "kills": [], "changed": false, "send": false}
+## chars (اختیاری): شخصیت‌های مستقل در معرض دشمن [{name, pos, armor, ai: true, dmg, range, cd}]؛ دشمن آن‌ها را هم هدف می‌گیرد
+## (نزدیک‌ترین هدف)، ولی وجودشان زایش را نگه نمی‌دارد و پاداش پولی و غنیمت ندارند. شخصیتی که می‌جنگد (dmg > 0) می‌زند.
+## خروجی: {"hurt": [{name, amount}], "kills": [{name, kind, money, drop}], "hurt_chars": [...], "char_kills": [{name, kind}], "changed": bool, "send": bool}
+func step(dt: float, players: Array, night: bool, land: Callable, center: Vector2, enabled: bool, chars: Array = []) -> Dictionary:
+	var out := {"hurt": [], "kills": [], "hurt_chars": [], "char_kills": [], "changed": false, "send": false}
 	if not enabled or players.is_empty():
 		if not mobs.is_empty():
 			mobs.clear()
@@ -53,7 +55,7 @@ func step(dt: float, players: Array, night: bool, land: Callable, center: Vector
 	for m in mobs:
 		var spec: Dictionary = FWConst.WILD_KINDS[str(m["kind"])]
 		m["cd"] = maxf(float(m["cd"]) - dt, 0.0)
-		var target := _nearest_player(players, m["p"])
+		var target := _nearest_player(players, m["p"]) if chars.is_empty() else _nearest_target(players, chars, m["p"])
 		if target.is_empty():
 			continue
 		var tp: Vector2 = target["pos"]
@@ -67,9 +69,18 @@ func step(dt: float, players: Array, night: bool, land: Callable, center: Vector
 		elif float(m["cd"]) <= 0.0:
 			m["cd"] = float(spec["cd"])
 			var amount: float = float(spec["dmg"]) * (1.0 - float(target["armor"]))
-			out["hurt"].append({"name": str(target["name"]), "amount": amount})
-	# ضربهٔ بازیکن‌ها
-	for pl in players:
+			if bool(target.get("ai", false)):
+				out["hurt_chars"].append({"name": str(target["name"]), "amount": amount})
+			else:
+				out["hurt"].append({"name": str(target["name"]), "amount": amount})
+	# ضربهٔ بازیکن‌ها و شخصیت‌های مدافع
+	var strikers: Array = players
+	if not chars.is_empty():
+		strikers = players.duplicate()
+		for c in chars:
+			if int(c.get("dmg", 0)) > 0:
+				strikers.append(c)
+	for pl in strikers:
 		var pname: String = str(pl["name"])
 		_atk_cd[pname] = maxf(float(_atk_cd.get(pname, 0.0)) - dt, 0.0)
 		if float(_atk_cd[pname]) > 0.0:
@@ -92,7 +103,10 @@ func step(dt: float, players: Array, night: bool, land: Callable, center: Vector
 			if land.call(kp.x, kp.y):
 				tm["p"] = kp
 		out["changed"] = true
-		if int(tm["hp"]) <= 0:
+		if int(tm["hp"]) <= 0 and bool(pl.get("ai", false)):
+			out["char_kills"].append({"name": pname, "kind": str(tm["kind"])})   # شخصیت: بدون پول و غنیمت
+			mobs.remove_at(idx)
+		elif int(tm["hp"]) <= 0:
 			var spec2: Dictionary = FWConst.WILD_KINDS[str(tm["kind"])]
 			var drop := ""
 			if str(spec2["drop"]) != "" and rng.randf() < float(spec2["drop_chance"]):
@@ -106,6 +120,16 @@ func step(dt: float, players: Array, night: bool, land: Callable, center: Vector
 	if out["changed"] and mobs.is_empty():
 		out["send"] = true
 	return out
+
+
+func _nearest_target(players: Array, chars: Array, p: Vector2) -> Dictionary:
+	var a := _nearest_player(players, p)
+	var b := _nearest_player(chars, p)
+	if a.is_empty():
+		return b
+	if b.is_empty():
+		return a
+	return b if (b["pos"] as Vector2).distance_to(p) < (a["pos"] as Vector2).distance_to(p) else a
 
 
 func _nearest_player(players: Array, p: Vector2) -> Dictionary:
