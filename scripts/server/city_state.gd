@@ -82,6 +82,7 @@ var ai_settings: Dictionary = {"on": true, "max": FWConst.AI_MAX_DEFAULT, "level
 var ai_events: Array = []       # {kind: built, id}؛ سرور بعد از هر گام به همه اعلام می‌کند
 var social_t: float = 0.0
 var war_t: float = 0.0             # زمان‌سنج جنگ و مذاکرهٔ شخصیت‌ها          # زمان‌سنج تعامل شخصیت‌ها با هم
+var rockets: Array = []            # [[x, z]] موشک‌های قابل پرتاب (سلول بلوک)؛ ذخیره می‌شود
 var saved_unix: int = 0             # زمان واقعی آخرین ذخیره (برای جبران غیاب)
 var absence: Dictionary = {}        # گزارش جبران غیاب؛ یک بار به اولین بازیکن می‌رسد (ذخیره نمی‌شود)
 var ai_positions: Dictionary = {}   # {نام بازیکن آنلاین: Vector2} برای کم‌دقت‌کردن شخصیت‌های دور
@@ -744,7 +745,7 @@ func disaster_public() -> Dictionary:
 
 
 func world_public() -> Dictionary:
-	return {"time_speed": time_speed, "weather": weather, "creative": creative, "forest_growth": forest_growth, "cap_scale": cap_scale}
+	return {"time_speed": time_speed, "weather": weather, "creative": creative, "forest_growth": forest_growth, "cap_scale": cap_scale, "rockets": rockets}
 
 
 func set_role(actor: String, target: String, role: String) -> Dictionary:
@@ -2849,6 +2850,7 @@ func to_dict() -> Dictionary:
 		"seed": seed_value,
 		"world_time": world_time,
 		"saved_unix": int(Time.get_unix_time_from_system()),
+		"rockets": rockets,
 		"day_count": day_count,
 		"god": god.values(),
 		"next_god_id": next_god_id,
@@ -3021,6 +3023,11 @@ static func from_dict(d: Dictionary):
 	cs.world_time = float(d.get("world_time", 8.0 * 3600.0))
 	cs.day_count = int(d.get("day_count", 0))
 	cs.saved_unix = int(d.get("saved_unix", 0))
+	var rk = d.get("rockets", [])
+	if rk is Array:
+		for r in rk:
+			if r is Array and (r as Array).size() == 2 and cs.rockets.size() < 8:
+				cs.rockets.append([int(r[0]), int(r[1])])
 	cs.creative = bool(d.get("creative", false))
 	cs.villages_seeded = bool(d.get("villages_seeded", false))
 	cs.villagers_seeded = bool(d.get("villagers_seeded", false))
@@ -3030,6 +3037,8 @@ static func from_dict(d: Dictionary):
 			cs.house_seen[str(k)] = int(hs[k])
 	cs.scenario = str(d.get("scenario", ""))
 	cs.scenario_applied = bool(d.get("scenario_applied", false))
+	if cs.scenario == "space_colony" and cs.rockets.is_empty():
+		cs.rockets.append([64 + 28, 64 + 12])   # ذخیره‌های قدیمی پایگاه فضایی: موشک همان جای ثابت سناریو است
 	cs.set_climate(Scenarios.climate(cs.scenario))
 	cs.next_god_id = maxi(1, int(d.get("next_god_id", 1)))
 	var sf = d.get("species_found", [])

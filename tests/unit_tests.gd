@@ -100,6 +100,7 @@ func _init() -> void:
 	test_capacity_scale()
 	test_voyage()
 	test_absence_simulation()
+	test_rocket()
 	test_character_not_blocked_by_villagers()
 	test_civilization()
 	test_wild()
@@ -2953,6 +2954,36 @@ func test_absence_simulation() -> void:
 			ok2 = false
 	Loc.lang = "fa"
 	check(ok2, "absence report text exists in Persian and English")
+
+
+func test_rocket() -> void:
+	print("-- interactive rocket")
+	var SA = load("res://scripts/server/scenario_apply.gd")
+	var cs = CityState.new(411)
+	SA.apply(cs, "space_colony")
+	check(cs.rockets.size() == 1 and int(cs.rockets[0][0]) == 92 and int(cs.rockets[0][1]) == 76, "the space colony registers its rocket at the landing pad")
+	check((cs.world_public()["rockets"] as Array).size() == 1, "clients receive the rocket position with the world state")
+	var back = CityState.from_dict(JSON.parse_string(JSON.stringify(cs.to_dict())))
+	check(back != null and back.rockets.size() == 1 and int(back.rockets[0][0]) == 92, "the rocket survives save and load")
+	var old: Dictionary = JSON.parse_string(JSON.stringify(cs.to_dict()))
+	old.erase("rockets")
+	var back2 = CityState.from_dict(old)
+	check(back2 != null and back2.rockets.size() == 1, "an older space colony save gets its rocket back")
+	var plain = CityState.new(5)
+	check(plain.rockets.is_empty() and (plain.world_public()["rockets"] as Array).is_empty(), "ordinary worlds have no rocket")
+	var d2: Dictionary = JSON.parse_string(JSON.stringify(plain.to_dict()))
+	d2["rockets"] = [[1, 2, 3], "x", [4, 5]]
+	var back3 = CityState.from_dict(d2)
+	check(back3 != null and back3.rockets.size() == 1, "malformed rocket entries in a save are ignored")
+	check(FWConst.PROTOCOL_VERSION >= 61, "protocol bumped for the rocket marker")
+	var ok2 := true
+	for lang in ["fa", "en"]:
+		Loc.lang = lang
+		for k in ["msg_rocket_locked", "msg_rocket_far", "space_btn"]:
+			if Loc.t(k) == k:
+				ok2 = false
+	Loc.lang = "fa"
+	check(ok2, "rocket texts exist in Persian and English")
 
 
 func test_voyage() -> void:

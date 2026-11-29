@@ -246,6 +246,13 @@ func setup(game_client, game_view) -> void:
 	view.is_over_ui = Callable(self, "is_over_ui")
 	view.building_tapped.connect(_on_building_tapped)
 	view.npc_tapped.connect(_on_npc_tapped)
+	view.rocket_tapped.connect(func():
+		if _space_btn.visible:
+			_space_panel.visible = true
+		else:
+			Sfx.play(self, "error")
+			toast(Loc.t("msg_rocket_locked"), Color("ff9a8a")))
+	view.rocket_far.connect(func(): toast(Loc.t("msg_rocket_far"), Color("e8c870")))
 	client.inventory_changed.connect(_fill_npc)
 	view.ghost_changed.connect(_on_ghost_changed)
 	view.mode_changed.connect(_on_mode_changed)
