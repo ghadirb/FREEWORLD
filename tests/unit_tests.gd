@@ -5,6 +5,7 @@ const FWConst = preload("res://scripts/core/const.gd")
 const WorldGen = preload("res://scripts/world/world_generator.gd")
 const Placement = preload("res://scripts/shared/placement.gd")
 const Arenas = preload("res://scripts/server/arenas.gd")
+const Family = preload("res://scripts/server/family.gd")
 const CityState = preload("res://scripts/server/city_state.gd")
 const Persistence = preload("res://scripts/server/persistence.gd")
 const WorldSlots = preload("res://scripts/client/world_slots.gd")
@@ -85,6 +86,7 @@ func _init() -> void:
 	test_trains()
 	test_train_ride()
 	test_fire_escape()
+	test_family_guard()
 	test_group_race()
 	test_boat()
 	test_god_tools()
@@ -3389,6 +3391,64 @@ func test_civilization() -> void:
 	var d2: Dictionary = cs.to_dict()
 	check(d2.has("civ") and d2["civ"]["items"].size() == 1, "civ is part of the city save")
 	check(FWConst.PROTOCOL_VERSION >= 45, "protocol bumped for the civilization message")
+
+
+func test_family_guard() -> void:
+	print("-- family guard")
+	var FG = load("res://scripts/server/family_guard.gd")
+	var Wild = load("res://scripts/server/wild.gd")
+	var cs = CityState.new(31337)
+	load("res://scripts/server/npc_sim.gd").ensure_npcs(cs)
+	var sp: Vector3 = cs.spawn_position()
+	var wife: Dictionary = cs.npcs[0]
+	wife["spouse_of"] = "hero"
+	wife["x"] = sp.x + 60.0
+	wife["z"] = sp.z
+	var kid: Dictionary = cs.npcs[1]
+	kid["kid"] = true
+	kid["parent"] = "hero"
+	kid["x"] = sp.x + 5.0   # در میدان امن
+	kid["z"] = sp.z
+	var stranger: Dictionary = cs.npcs[2]
+	stranger["x"] = sp.x + 60.0
+	stranger["z"] = sp.z
+	check(FG.targets(cs).is_empty(), "no enemies: nobody to protect")
+	cs.wild.mobs.append({"id": 1, "kind": "wolf", "p": Vector2(sp.x + 70.0, sp.z), "hp": 3, "cd": 0.0})
+	var t: Array = FG.targets(cs)
+	check(t.size() == 1 and str(t[0]["name"]) == "fam:" + str(wife["id"]) and bool(t[0]["fam"]), "only family outside the safe field are targets (not strangers, not the safe-field child)")
+	# دشمن به همسر می‌رسد: wild.step ضربه را در hurt_fam می‌گذارد.
+	var w = Wild.new()
+	w.mobs.append({"id": 2, "kind": "wolf", "p": Vector2(sp.x + 60.5, sp.z), "hp": 3, "cd": 0.0})
+	var me := {"name": "hero", "pos": Vector2(sp.x + 90.0, sp.z), "dmg": 1, "armor": 0.0}
+	var res: Dictionary = w.step(0.1, [me], true, func(_x: float, _z: float) -> bool: return true, Vector2(0, 0), true, t)
+	check(res["hurt_fam"].size() == 1 and res["hurt"].is_empty(), "an enemy next to the wife hurts her, not the player")
+	# اعمال ضربه
+	FG.apply(cs, [{"name": "fam:" + str(wife["id"]), "amount": 30.0}])
+	check(is_equal_approx(FG.hp_of(wife), 70.0) and cs.family_events.size() == 1 and str(cs.family_events[0]["kind"]) == "attacked" and str(cs.family_events[0]["player"]) == "hero", "a hit lowers family health and warns the owner")
+	FG.apply(cs, [{"name": "fam:" + str(wife["id"]), "amount": 10.0}])
+	check(cs.family_events.size() == 1, "the attack warning is not spammed")
+	FG.apply(cs, [{"name": "fam:" + str(wife["id"]), "amount": 100.0}])
+	check(bool(wife["fainted"]) and FG.hp_of(wife) == 0.0 and str(cs.family_events[cs.family_events.size() - 1]["kind"]) == "fainted", "running out of health makes them faint, not die")
+	check(FG.targets(cs).is_empty(), "a fainted member is no longer a target")
+	# سهم روزانهٔ همسرِ بیهوش
+	cs.accounts["hero"] = {"money": 0, "spouse": int(wife["id"])}
+	wife["money"] = 50
+	cs.creative = false
+	Family.daily(cs, 5)
+	check(int(cs.accounts["hero"]["money"]) == 0 and bool(wife["fainted"]), "a fainted spouse pays no daily share")
+	# صبح به هوش می‌آید
+	cs.world_time = 12.0 * 3600.0
+	cs.family_events.clear()
+	FG.step(cs, 1.0)
+	check(not bool(wife["fainted"]) and FG.hp_of(wife) == FG.HP_MAX and str(cs.family_events[0]["kind"]) == "recovered", "they come to in the daytime")
+	# بهبود جان
+	wife["fhp"] = 50.0
+	wife["fhp_t"] = 0.0
+	FG.step(cs, 3.0)
+	check(is_equal_approx(FG.hp_of(wife), 50.0), "no regeneration right after a hit")
+	FG.step(cs, 5.0)
+	FG.step(cs, 5.0)
+	check(FG.hp_of(wife) > 50.0, "health regenerates after a calm spell")
 
 
 func test_fire_escape() -> void:

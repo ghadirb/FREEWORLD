@@ -800,6 +800,22 @@ func _run() -> void:
 		server.cs.fire.erase(9901)
 		server.cs.god.erase(9901)
 		server.cs.accounts["hosty"]["hp"] = FWConst.PLAYER_HP_MAX
+	# محافظت از خانواده (پروتکل ۶۳): دشمن شبانه به همسر می‌رسد؛ بازیکن خبردار می‌شود
+		var fsp: Vector3 = server.cs.spawn_position()
+		var fw: Dictionary = server.cs.npcs[0]
+		fw["spouse_of"] = "hosty"
+		fw["x"] = fsp.x + 60.0
+		fw["z"] = fsp.z
+		var night_t: float = server.cs.world_time
+		server.cs.world_time = 23.0 * 3600.0
+		server.cs.wild.mobs.append({"id": 9901, "kind": "wolf", "p": Vector2(fsp.x + 60.8, fsp.z), "hp": 99, "cd": 0.0})
+		server.peers[1]["pos"] = Vector3(fsp.x + 85.0, hs.y, fsp.z)
+		await create_timer(1.5).timeout
+		ok(float(fw.get("fhp", 100.0)) < 100.0, "a night enemy attacks the player's spouse")
+		server.cs.wild.mobs.clear()
+		server.cs.world_time = night_t
+		fw["spouse_of"] = ""
+		server.peers[1]["pos"] = hs
 	c.toggle_car()
 	await create_timer(0.3).timeout
 	ok(not c.driving, "no driving without a car")

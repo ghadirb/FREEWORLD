@@ -221,7 +221,7 @@ static func daily(cs, day: int) -> void:
 			if not cs.accounts.has(sp) or int(cs.accounts[sp].get("spouse", 0)) != int(npc["id"]):
 				npc["spouse_of"] = ""
 				continue
-			if not cs.creative:
+			if not cs.creative and not bool(npc.get("fainted", false)):   # همسرِ بیهوش (حملهٔ شبانه) امروز سهمی نمی‌دهد
 				var share: int = mini(FWConst.FAMILY_SPOUSE_DAILY, int(npc["money"]))
 				npc["money"] = int(npc["money"]) - share
 				cs.accounts[sp]["money"] = int(cs.accounts[sp]["money"]) + share

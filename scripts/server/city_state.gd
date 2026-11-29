@@ -15,6 +15,7 @@ const Blueprints = preload("res://scripts/server/blueprints.gd")
 const Arenas = preload("res://scripts/server/arenas.gd")
 const Civ = preload("res://scripts/server/civ.gd")
 const Wild = preload("res://scripts/server/wild.gd")
+const FamilyGuard = preload("res://scripts/server/family_guard.gd")
 const Cave = preload("res://scripts/server/cave.gd")
 const Mine = preload("res://scripts/shared/mine.gd")
 const RailNetwork = preload("res://scripts/shared/rail_network.gd")
@@ -1204,7 +1205,9 @@ func wild_step(dt: float, exposed: Dictionary, in_mine: Dictionary = {}) -> Dict
 	var sp := spawn_position()
 	wild.invasion = str(disaster["kind"]) == "invasion"
 	wild.space = FWConst.SPACE_CLIMATES.has(world.climate)
-	var res: Dictionary = wild.step(dt, players, Wild.is_night(world_time), Callable(self, "_wild_land"), Vector2(sp.x, sp.z), not creative, CharDanger.exposed(self))
+	var res: Dictionary = wild.step(dt, players, Wild.is_night(world_time), Callable(self, "_wild_land"), Vector2(sp.x, sp.z), not creative, CharDanger.exposed(self) + FamilyGuard.targets(self))
+	FamilyGuard.apply(self, res["hurt_fam"])   # همسر و فرزندان هم هدف‌اند؛ بازیکن باید از آن‌ها دفاع کند
+	FamilyGuard.step(self, dt)
 	CharDanger.apply(self, res["hurt_chars"], res["char_kills"])   # شخصیت‌ها هم هدف دشمن شبانه‌اند؛ می‌گریزند، پناه می‌گیرند یا می‌جنگند
 	res["hurt"].append_array(CharRaid.step(self, dt, players))   # شخصیت‌های دشمنِ بازیکن (جنگ علیه بازیکن)
 	var fire_res: Dictionary = fire_hurt(dt, exposed)

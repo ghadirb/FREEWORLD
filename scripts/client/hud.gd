@@ -3075,6 +3075,14 @@ func _on_notice(code: String, args: Dictionary) -> void:
 		"family_birth":
 			Sfx.play(self, "notify")
 			toast(Loc.fmt("msg_family_birth", [str(args.get("npc", ""))]), Color("ffb6d9"))
+		"family_attacked":
+			Sfx.play(self, "error")
+			toast(Loc.fmt("msg_family_attacked", [str(args.get("npc", ""))]), Color("ff9a8a"))
+		"family_fainted":
+			Sfx.play(self, "error")
+			toast(Loc.fmt("msg_family_fainted", [str(args.get("npc", ""))]), Color("ff9a8a"))
+		"family_recovered":
+			toast(Loc.fmt("msg_family_recovered", [str(args.get("npc", ""))]), Color("c8f08a"))
 		"family_child_grown":
 			toast(Loc.fmt("msg_family_grown", [str(args.get("npc", ""))]), Color("c8f08a"))
 		"family_hire_quit":

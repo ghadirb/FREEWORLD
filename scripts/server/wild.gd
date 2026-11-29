@@ -27,7 +27,7 @@ static func is_night(world_time: float) -> bool:
 ## (نزدیک‌ترین هدف)، ولی وجودشان زایش را نگه نمی‌دارد و پاداش پولی و غنیمت ندارند. شخصیتی که می‌جنگد (dmg > 0) می‌زند.
 ## خروجی: {"hurt": [{name, amount}], "kills": [{name, kind, money, drop}], "hurt_chars": [...], "char_kills": [{name, kind}], "changed": bool, "send": bool}
 func step(dt: float, players: Array, night: bool, land: Callable, center: Vector2, enabled: bool, chars: Array = []) -> Dictionary:
-	var out := {"hurt": [], "kills": [], "hurt_chars": [], "char_kills": [], "changed": false, "send": false}
+	var out := {"hurt": [], "kills": [], "hurt_chars": [], "hurt_fam": [], "char_kills": [], "changed": false, "send": false}
 	night = night or invasion   # هجوم بیگانگان مستقل از ساعت است
 	if not enabled or players.is_empty():
 		if not mobs.is_empty():
@@ -74,6 +74,8 @@ func step(dt: float, players: Array, night: bool, land: Callable, center: Vector
 			var amount: float = float(spec["dmg"]) * (1.0 - float(target["armor"]))
 			if bool(target.get("ai", false)):
 				out["hurt_chars"].append({"name": str(target["name"]), "amount": amount})
+			elif bool(target.get("fam", false)):
+				out["hurt_fam"].append({"name": str(target["name"]), "amount": amount})   # خانوادهٔ بازیکن (family_guard.gd)
 			else:
 				out["hurt"].append({"name": str(target["name"]), "amount": amount})
 	# ضربهٔ بازیکن‌ها و شخصیت‌های مدافع
