@@ -4,6 +4,7 @@ extends RefCounted
 ## موقعیت قطار، آن را در یک نقطه می‌بینند. خط ساده: قطار رفت‌وبرگشت می‌کند؛ حلقهٔ بسته: بی‌نهایت می‌چرخد؛
 ## خط منشعب: طولانی‌ترین مسیر اصلی انتخاب می‌شود.
 
+const FWConst = preload("res://scripts/core/const.gd")
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const MIN_LINE_CELLS := 2
 const MIN_LOOP_CELLS := 4
@@ -77,6 +78,23 @@ static func position_on(line: Dictionary, dist: float) -> Vector3:
 	var p: Vector2 = a.lerp(b, s - float(i))
 	var dir: Vector2 = (b - a) if forward else (a - b)
 	return Vector3(p.x, p.y, atan2(dir.x, dir.y))
+
+
+## جای واگن شمارهٔ car (۰ = لوکوموتیو) روی خط در ساعت داده‌شده: Vector3(x, z, yaw)؛ همان فرمولی که کلاینت برای کشیدن قطار می‌برد.
+static func car_pose(line: Dictionary, clock: float, car: int) -> Vector3:
+	return position_on(line, clock * FWConst.TRAIN_SPEED - float(car) * FWConst.TRAIN_CAR_GAP)
+
+
+## نزدیک‌ترین واگن (لوکوموتیو و واگن‌ها) به نقطهٔ (x, z) تا فاصلهٔ max_dist؛ اگر نبود line = -1.
+static func nearest_car(lines: Array, clock: float, x: float, z: float, max_dist: float) -> Dictionary:
+	var best: Dictionary = {"line": -1, "car": -1, "dist": INF}
+	for i in range(lines.size()):
+		for k in range(1 + FWConst.TRAIN_WAGONS):
+			var pose: Vector3 = car_pose(lines[i], clock, k)
+			var d: float = Vector2(pose.x, pose.y).distance_to(Vector2(x, z))
+			if d <= max_dist and d < float(best["dist"]):
+				best = {"line": i, "car": k, "dist": d}
+	return best
 
 
 static func _degree(set: Dictionary, c: Vector2i) -> int:

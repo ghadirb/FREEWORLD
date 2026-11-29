@@ -83,6 +83,7 @@ func _init() -> void:
 	test_race()
 	test_car_race()
 	test_trains()
+	test_train_ride()
 	test_group_race()
 	test_boat()
 	test_god_tools()
@@ -1080,6 +1081,21 @@ func _row(x0: int, x1: int, z: int) -> Array:
 	for x in range(x0, x1 + 1):
 		out.append(Vector2i(x, z))
 	return out
+
+
+func test_train_ride() -> void:
+	print("-- train ride")
+	var lines: Array = RailNetwork.build_lines(_row(0, 9, 0))
+	# ساعت ۱ ثانیه (فاصلهٔ ۶): لوکوموتیو x=6.5، واگن ۱ x=5.0، واگن ۲ x=3.5 (بدون دور زدن).
+	var loco: Vector3 = RailNetwork.car_pose(lines[0], 1.0, 0)
+	var w1: Vector3 = RailNetwork.car_pose(lines[0], 1.0, 1)
+	var w2: Vector3 = RailNetwork.car_pose(lines[0], 1.0, 2)
+	check(is_equal_approx(loco.x, 6.5) and is_equal_approx(w1.x, 5.0) and is_equal_approx(w2.x, 3.5), "carriages trail the locomotive by the carriage gap")
+	var hit: Dictionary = RailNetwork.nearest_car(lines, 1.0, 5.1, 0.5, FWConst.TRAIN_BOARD_RANGE)
+	check(int(hit["line"]) == 0 and int(hit["car"]) == 1, "standing beside a carriage picks that carriage")
+	check(int(RailNetwork.nearest_car(lines, 1.0, 50.0, 50.0, FWConst.TRAIN_BOARD_RANGE)["line"]) == -1, "too far from any train: nothing to board")
+	check(int(RailNetwork.nearest_car([], 1.0, 0.0, 0.0, FWConst.TRAIN_BOARD_RANGE)["line"]) == -1, "no rails: nothing to board")
+	check(FWConst.PROTOCOL_VERSION >= 63, "protocol bumped for riding trains")
 
 
 func test_trains() -> void:

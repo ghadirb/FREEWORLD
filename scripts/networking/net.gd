@@ -369,6 +369,18 @@ func s2c_horse(on: bool) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func c2s_train() -> void:
+	if server:
+		server.on_train(multiplayer.get_remote_sender_id())
+
+
+@rpc("authority", "call_remote", "reliable")
+func s2c_train(code: int) -> void:
+	if client:
+		client.on_train(code)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func c2s_grace() -> void:
 	if server:
 		server.on_grace(multiplayer.get_remote_sender_id())

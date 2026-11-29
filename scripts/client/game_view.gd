@@ -171,6 +171,7 @@ func setup(game_client, quality_level: int) -> void:
 	client.race_changed.connect(_sync_race)
 	client.boat_changed.connect(func(): my_avatar.set_boat(client.boating))
 	client.horse_changed.connect(func(): my_avatar.set_horse(client.mounted))
+	client.train_changed.connect(func(): _hop_vy = 0.0; hopping = false)
 	client.car_changed.connect(func(): my_avatar.set_car(client.driving))
 	cam = CameraRig.new()
 	cam.name = "CameraRig"
@@ -1322,7 +1323,7 @@ func _process(delta: float) -> void:
 
 
 func can_fly() -> bool:
-	return client.creative and inside_id == 0 and client.mine_id == "" and mode == "life" and not client.boating and not client.mounted and not client.driving
+	return client.creative and inside_id == 0 and client.mine_id == "" and mode == "life" and not client.boating and not client.mounted and not client.driving and not client.riding
 
 
 ## دکمهٔ پرواز: اولین بار بلند می‌شود؛ بار بعد فرود می‌آید (فقط روی نقطهٔ قابل‌راه‌رفتن).
@@ -1376,7 +1377,7 @@ func _update_fly(dt: float) -> void:
 
 
 func can_hop() -> bool:
-	return not client.creative and inside_id == 0 and client.mine_id == "" and mode == "life" and not client.boating and not client.mounted and not client.driving and not flying
+	return not client.creative and inside_id == 0 and client.mine_id == "" and mode == "life" and not client.boating and not client.mounted and not client.driving and not client.riding and not flying
 
 
 ## پرش: سرعت اولیهٔ ثابت؛ ارتفاع و مدت هوا را جاذبهٔ اقلیم تعیین می‌کند. در ماه حدود ۶ برابر بلندتر است.
@@ -1417,6 +1418,8 @@ func _update_hop(dt: float) -> void:
 
 
 func _move_player(dt: float, input: Vector2) -> void:
+	if client.riding:
+		return   # روی قطار جای بازیکن را قطار تعیین می‌کند (_ride_follow)
 	var len := minf(input.length(), 1.0)
 	if len < 0.08:
 		return
@@ -1886,6 +1889,23 @@ func _sync_trains() -> void:
 			var node: Node3D = grp[k]
 			node.position = Vector3(pose.x, float(maxi(0, int(floor(world.height_at(pose.x, pose.y))))) + 0.1, pose.y)
 			node.rotation.y = pose.z
+	if client.riding and mode == "life" and inside_id == 0:
+		_ride_follow(lines, dist)
+
+
+## سوار قطار: بازیکن را روی واگنش نگه می‌دارد (همان فرمول سرور)؛ حرکت و ارسال موقعیت متوقف است.
+func _ride_follow(lines: Array, dist: float) -> void:
+	var li: int = client.train_line
+	if li < 0 or li >= lines.size():
+		return
+	var pose: Vector3 = RailNetwork.position_on(lines[li], dist - float(client.train_car) * FWConst.TRAIN_CAR_GAP)
+	my_pos = Vector3(pose.x, client.mirror.ground_height(pose.x, pose.y, my_pos.y), pose.y)
+	my_yaw = pose.z
+	my_alt = 0.0
+	var seat_y: float = float(maxi(0, int(floor(world.height_at(pose.x, pose.y))))) + 0.65
+	my_avatar.position = Vector3(pose.x, seat_y, pose.y)
+	my_avatar.target = my_avatar.position
+	my_avatar.target_yaw = my_yaw
 
 
 func _sync_coins() -> void:

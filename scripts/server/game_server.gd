@@ -22,6 +22,7 @@ const Book = preload("res://scripts/server/book.gd")
 const Arenas = preload("res://scripts/server/arenas.gd")
 const ScenarioApply = preload("res://scripts/server/scenario_apply.gd")
 const TlsSetup = preload("res://scripts/networking/tls_setup.gd")
+const RailNetwork = preload("res://scripts/shared/rail_network.gd")
 const Mine = preload("res://scripts/shared/mine.gd")
 
 const NAME_PATTERN := "^[\\p{L}\\p{N}_]{3,16}$"
@@ -38,7 +39,7 @@ const LOCAL_PID := 1
 const LOCAL_METHODS := [
 	"c2s_login", "c2s_move", "c2s_place", "c2s_remove", "c2s_collect",
 	"c2s_chat", "c2s_set_role", "c2s_get_audit", "c2s_job", "c2s_set_world", "c2s_enter", "c2s_leave",
-	"c2s_place_block", "c2s_remove_block", "c2s_paint_block", "c2s_build_region", "c2s_paste", "c2s_bp_save", "c2s_bp_op", "c2s_arena_create", "c2s_arena_edit", "c2s_arena_import", "c2s_arena_op", "c2s_civ", "c2s_undo", "c2s_gather", "c2s_dig", "c2s_fill", "c2s_craft", "c2s_trade", "c2s_offer", "c2s_offer_answer", "c2s_npc", "c2s_npc_sell", "c2s_npc_family", "c2s_ride_upgrade", "c2s_feed_animal", "c2s_species_book", "c2s_voyage", "c2s_voyage_arrive", "c2s_rocket_build", "c2s_ai_spawn", "c2s_ai_creator", "c2s_ai_watch", "c2s_npc_buy", "c2s_furn_place", "c2s_furn_remove", "c2s_minigame_start", "c2s_race_start", "c2s_grace", "c2s_boat", "c2s_horse", "c2s_car", "c2s_fish", "c2s_disaster", "c2s_god",
+	"c2s_place_block", "c2s_remove_block", "c2s_paint_block", "c2s_build_region", "c2s_paste", "c2s_bp_save", "c2s_bp_op", "c2s_arena_create", "c2s_arena_edit", "c2s_arena_import", "c2s_arena_op", "c2s_civ", "c2s_undo", "c2s_gather", "c2s_dig", "c2s_fill", "c2s_craft", "c2s_trade", "c2s_offer", "c2s_offer_answer", "c2s_npc", "c2s_npc_sell", "c2s_npc_family", "c2s_ride_upgrade", "c2s_feed_animal", "c2s_species_book", "c2s_voyage", "c2s_voyage_arrive", "c2s_rocket_build", "c2s_ai_spawn", "c2s_ai_creator", "c2s_ai_watch", "c2s_npc_buy", "c2s_furn_place", "c2s_furn_remove", "c2s_minigame_start", "c2s_race_start", "c2s_grace", "c2s_boat", "c2s_horse", "c2s_train", "c2s_car", "c2s_fish", "c2s_disaster", "c2s_god",
 	"c2s_mine_enter", "c2s_mine_leave", "c2s_mine_gather", "c2s_book", "c2s_quest",
 ]
 
@@ -307,6 +308,7 @@ func _process(delta: float) -> void:
 	if _tick_acc >= TICK_INTERVAL:
 		_tick_acc = 0.0
 		_broadcast_tick()
+	_step_train_riders()
 	_train_acc += dt
 	if _train_acc >= FWConst.TRAIN_CLOCK_INTERVAL:
 		_train_acc = 0.0
@@ -446,6 +448,9 @@ func on_grace(pid: int) -> void:
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
 		return
+	if _riding(p):
+		_notice(pid, "train_busy")
+		return
 	var nm: String = p["name"]
 	if _indoors(p) or str(p.get("mine", "")) != "" or bool(p.get("boat", false)) or bool(p.get("horse", false)) or bool(p.get("car", false)) \
 			or float(p.get("alt", 0.0)) > FWConst.FLY_MIN_ALT or cs.race.is_running(nm) or cs.minigame.is_running(nm):
@@ -466,6 +471,9 @@ func on_race_start(pid: int) -> void:
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
 		return
+	if _riding(p):
+		_notice(pid, "train_busy")
+		return
 	if _indoors(p):
 		return
 	if bool(p.get("horse", false)):
@@ -485,6 +493,9 @@ func on_boat(pid: int) -> void:
 		return
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
+		return
+	if _riding(p):
+		_notice(pid, "train_busy")
 		return
 	if _indoors(p):
 		return
@@ -531,6 +542,9 @@ func on_horse(pid: int) -> void:
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
 		return
+	if _riding(p):
+		_notice(pid, "train_busy")
+		return
 	var nm: String = p["name"]
 	if bool(p.get("horse", false)):
 		p["horse"] = false
@@ -549,6 +563,84 @@ func on_horse(pid: int) -> void:
 	_dirty = true
 
 
+## قطار (پروتکل ۶۳): نزدیک واگن بایستید و دکمهٔ «قطار» را بزنید؛ تا پیاده شدن، جای شما را سرور از ساعت قطار می‌گذارد.
+func on_train(pid: int) -> void:
+	var p := _player_of(pid)
+	if p.is_empty():
+		return
+	if not _allow_action(p):
+		_notice(pid, "rate_limited")
+		return
+	if _riding(p):
+		_train_dismount(pid, p)
+		return
+	var nm: String = p["name"]
+	if _indoors(p) or str(p.get("mine", "")) != "" or bool(p.get("boat", false)) or bool(p.get("horse", false)) or bool(p.get("car", false)) \
+			or float(p.get("alt", 0.0)) > FWConst.FLY_MIN_ALT or cs.race.is_running(nm) or cs.minigame.is_running(nm):
+		_notice(pid, "train_busy")
+		return
+	var pos: Vector3 = p["pos"]
+	var hit: Dictionary = RailNetwork.nearest_car(cs.train_lines(), cs.train_clock, pos.x, pos.z, FWConst.TRAIN_BOARD_RANGE)
+	if int(hit["line"]) < 0:
+		_notice(pid, "train_far")
+		return
+	p["train"] = int(hit["line"])
+	p["train_car"] = int(hit["car"])
+	_train_seat(p)
+	_send(pid, "s2c_train", int(p["train"]) * 16 + int(p["train_car"]))
+	_dirty = true
+
+
+func _riding(p: Dictionary) -> bool:
+	return int(p.get("train", -1)) >= 0
+
+
+## جای نشستن بازیکن روی واگنش در ساعت فعلی؛ false اگر خط دیگر وجود ندارد.
+func _train_seat(p: Dictionary) -> bool:
+	var lines: Array = cs.train_lines()
+	var li: int = int(p.get("train", -1))
+	if li < 0 or li >= lines.size():
+		return false
+	var pose: Vector3 = RailNetwork.car_pose(lines[li], cs.train_clock, int(p.get("train_car", 0)))
+	var cur: Vector3 = p["pos"]
+	p["pos"] = Vector3(pose.x, cs.ground_height(pose.x, pose.y, cur.y), pose.y)
+	p["yaw"] = pose.z
+	p["alt"] = 0.0
+	return true
+
+
+## هر فریم: سوارها را با قطار جابه‌جا می‌کند؛ اگر ریل برداشته شده باشد پیاده‌شان می‌کند.
+func _step_train_riders() -> void:
+	for pid in _auth_peers():
+		var p: Dictionary = peers[pid]
+		if _riding(p) and not _train_seat(p):
+			_train_dismount(pid, p)
+
+
+## کنار قطار، نزدیک‌ترین جای قابل‌راه‌رفتن را پیدا می‌کند؛ اگر نبود همان‌جا می‌ماند.
+func _train_dismount(pid: int, p: Dictionary) -> void:
+	var pos: Vector3 = p["pos"]
+	p["train"] = -1
+	p["train_car"] = 0
+	var spot := Vector2(pos.x, pos.z)
+	var found := false
+	for r in [1.6, 2.4, 3.2]:
+		for k in range(8):
+			var a: float = float(k) * TAU / 8.0
+			var c := Vector2(pos.x + cos(a) * float(r), pos.z + sin(a) * float(r))
+			if cs.is_walkable(c.x, c.y, pos.y):
+				spot = c
+				found = true
+				break
+		if found:
+			break
+	p["pos"] = Vector3(spot.x, cs.ground_height(spot.x, spot.y, pos.y), spot.y)
+	p["allow"] = 0.0
+	_send(pid, "s2c_train", -1)
+	_send(pid, "s2c_teleport", spot.x, spot.y)
+	_dirty = true
+
+
 ## ماشین (پروتکل ۲۷): مثل اسب ولی سریع‌تر؛ فقط روی خشکی، بدون ساختمان/معدن/قایق/پرواز/مسابقه.
 func on_car(pid: int) -> void:
 	var p := _player_of(pid)
@@ -556,6 +648,9 @@ func on_car(pid: int) -> void:
 		return
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
+		return
+	if _riding(p):
+		_notice(pid, "train_busy")
 		return
 	var nm: String = p["name"]
 	if bool(p.get("car", false)):
@@ -759,6 +854,9 @@ func on_minigame_start(pid: int) -> void:
 		return
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
+		return
+	if _riding(p):
+		_notice(pid, "train_busy")
 		return
 	if _indoors(p):
 		return
@@ -973,7 +1071,7 @@ func _on_peer_connected(pid: int) -> void:
 		"bucket": 10.0, "bucket_t": Time.get_ticks_msec(),
 		"allow": 6.0, "last_move": Time.get_ticks_msec(), "last_tp": 0,
 		"pos": Vector3.ZERO, "yaw": 0.0, "alt": 0.0, "failures": 0,
-		"mine": "", "mpos": Vector3.ZERO, "boat": false, "horse": false, "car": false,
+		"mine": "", "mpos": Vector3.ZERO, "boat": false, "horse": false, "car": false, "train": -1, "train_car": 0,
 	}
 
 
@@ -1073,6 +1171,8 @@ func on_move(pid: int, x: float, z: float, yaw: float, alt: float = 0.0) -> void
 		return
 	if int(p.get("inside", 0)) > 0:
 		return  # داخل ساختمان موقعیت بیرونی تغییر نمی‌کند
+	if _riding(p):
+		return  # روی قطار موقعیت را سرور از ساعت قطار می‌گذارد
 	if not (is_finite(x) and is_finite(z) and is_finite(yaw) and is_finite(alt)):
 		return
 	var boating: bool = bool(p.get("boat", false))
@@ -1378,6 +1478,9 @@ func on_enter(pid: int, id: int) -> void:
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
 		return
+	if _riding(p):
+		_notice(pid, "train_busy")
+		return
 	if _indoors(p):
 		_notice(pid, "already_inside")
 		return
@@ -1454,6 +1557,9 @@ func on_mine_enter(pid: int, mine_id: String) -> void:
 		return
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
+		return
+	if _riding(p):
+		_notice(pid, "train_busy")
 		return
 	if _indoors(p):
 		_notice(pid, "already_inside")
@@ -2065,6 +2171,9 @@ func on_voyage(pid: int, dest: String) -> void:
 		return
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
+		return
+	if _riding(p):
+		_notice(pid, "train_busy")
 		return
 	var res: Dictionary = Voyage.depart(cs, p["name"], dest)
 	if not res["ok"]:

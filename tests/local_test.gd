@@ -10,6 +10,7 @@ const ServerMain = preload("res://scripts/server/server_main.gd")
 const Placement = preload("res://scripts/shared/placement.gd")
 const Mine = preload("res://scripts/shared/mine.gd")
 const Boat = preload("res://scripts/shared/boat.gd")
+const RailNetwork = preload("res://scripts/shared/rail_network.gd")
 const Gravity = preload("res://scripts/shared/gravity.gd")
 const GameViewScript = preload("res://scripts/client/game_view.gd")
 const HudScript = preload("res://scripts/client/hud.gd")
@@ -754,6 +755,40 @@ func _run() -> void:
 	ok(not c.driving, "cannot drive while on a horse")
 	c.toggle_horse()
 	ok(await wait_until(func(): return not c.mounted, 3.0), "dismounting works")
+	# سوار شدن روی قطار (پروتکل ۶۳)
+	c.toggle_train()
+	await create_timer(0.3).timeout
+	ok(not c.riding, "no train nearby: cannot board")
+	var tp: Vector3 = server.peers[1]["pos"]
+	var tz: int = int(floor(tp.z))
+	var ty: int = maxi(0, int(floor(server.cs.world.height_at(tp.x + 12.5, tp.z))))
+	for tx in range(int(floor(tp.x)) + 10, int(floor(tp.x)) + 20):
+		server.cs._add_block(Vector3i(tx, ty, tz), "rail", 0, "hosty")
+	ok(server.cs.train_lines().size() >= 1, "rails laid for the train ride test")
+	var tline: Dictionary = server.cs.train_lines()[0]
+	var tpose: Vector3 = RailNetwork.car_pose(tline, server.cs.train_clock, 0)
+	server.peers[1]["pos"] = Vector3(tpose.x + 1.0, tp.y, tpose.y)
+	c.toggle_train()
+	ok(await wait_until(func(): return c.riding, 3.0), "boarding a train next to a carriage works")
+	await create_timer(0.6).timeout
+	var rp: Vector3 = server.peers[1]["pos"]
+	var want: Vector3 = RailNetwork.car_pose(tline, server.cs.train_clock, int(server.peers[1]["train_car"]))
+	ok(Vector2(rp.x, rp.z).distance_to(Vector2(want.x, want.y)) < 1.0, "the server keeps the rider on the carriage")
+	c.send_move(rp.x + 30.0, rp.z + 30.0, 0.0)
+	await create_timer(0.3).timeout
+	var rp2: Vector3 = server.peers[1]["pos"]
+	ok(Vector2(rp2.x, rp2.z).distance_to(Vector2(rp.x, rp.z)) < 6.0, "a rider cannot walk away from the train")
+	c.toggle_horse()
+	c.enter_building(1)
+	await create_timer(0.3).timeout
+	ok(not c.mounted and int(server.peers[1].get("inside", 0)) == 0, "no horse or buildings while on the train")
+	c.toggle_train()
+	ok(await wait_until(func(): return not c.riding, 3.0), "leaving the train works")
+	ok(int(server.peers[1]["train"]) == -1, "the server clears the ride")
+	for tx in range(int(floor(tp.x)) + 10, int(floor(tp.x)) + 20):
+		server.cs._del_block(Vector3i(tx, ty, tz))
+	server.peers[1]["pos"] = hs
+	server.peers[1]["last_move"] = Time.get_ticks_msec()
 	c.toggle_car()
 	await create_timer(0.3).timeout
 	ok(not c.driving, "no driving without a car")

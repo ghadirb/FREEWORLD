@@ -148,6 +148,7 @@ var _jump_btn: Button
 var _boat_btn: Button
 var _fish_btn: Button
 var _horse_btn: Button
+var _train_btn: Button
 var _car_btn: Button
 var _shop_btn: Button
 var _side_scroll: ScrollContainer
@@ -485,6 +486,9 @@ func _build_side_buttons() -> void:
 	_horse_btn = UiTheme.button(Loc.t("horse"), SIDE_BTN)
 	_horse_btn.pressed.connect(func(): Sfx.play(self, "click"); client.toggle_horse())
 	client.horse_changed.connect(_on_horse_changed)
+	_train_btn = UiTheme.button(Loc.t("train"), SIDE_BTN)
+	_train_btn.pressed.connect(func(): Sfx.play(self, "click"); client.toggle_train())
+	client.train_changed.connect(_on_train_changed)
 	_car_btn = UiTheme.button(Loc.t("car"), SIDE_BTN)
 	_car_btn.pressed.connect(func(): Sfx.play(self, "click"); client.toggle_car())
 	client.car_changed.connect(_on_car_changed)
@@ -516,7 +520,7 @@ func _build_side_buttons() -> void:
 	_place(_jump_btn, 1.0, 1.0, SIDE_W + 28.0, 40.0)   # پرش روی دکمهٔ «پرواز» می‌افتاد؛ حالا کنار ستون است
 	_interactive.append(_jump_btn)
 	view.fly_changed.connect(func(on: bool): _fly_btn.text = Loc.t("land") if on else Loc.t("fly"); _fly_pad.visible = on)
-	for b in [_mode_btn, _view_btn, _build_btn, _tools_btn, _inv_btn, chat_btn, _admin_btn, _space_btn, _god_btn, _ai_btn, _mg_btn, _arena_btn, _race_btn, _book_btn, _boat_btn, _horse_btn, _car_btn, _fish_btn, _fly_btn, menu_btn]:
+	for b in [_mode_btn, _view_btn, _build_btn, _tools_btn, _inv_btn, chat_btn, _admin_btn, _space_btn, _god_btn, _ai_btn, _mg_btn, _arena_btn, _race_btn, _book_btn, _boat_btn, _horse_btn, _train_btn, _car_btn, _fish_btn, _fly_btn, menu_btn]:
 		b.add_theme_font_size_override("font_size", 19)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(b)
@@ -1638,6 +1642,12 @@ func _update_race_bar() -> void:
 func _on_horse_changed() -> void:
 	_horse_btn.text = Loc.t("horse_leave") if client.mounted else Loc.t("horse")
 	_fly_btn.visible = view.mode == "life" and client.creative and not client.boating and not client.mounted and not client.driving
+	_jump_btn.visible = view.can_hop()
+
+
+func _on_train_changed() -> void:
+	_train_btn.text = Loc.t("train_leave") if client.riding else Loc.t("train")
+	_fly_btn.visible = view.mode == "life" and client.creative and not client.boating and not client.mounted and not client.driving and not client.riding
 	_jump_btn.visible = view.can_hop()
 
 
@@ -3311,6 +3321,7 @@ func _on_mode_changed(_m: String) -> void:
 	_boat_btn.visible = view.mode == "life"
 	_fish_btn.visible = view.mode == "life"
 	_horse_btn.visible = view.mode == "life"
+	_train_btn.visible = view.mode == "life"
 	_car_btn.visible = view.mode == "life"
 	_refresh_role()
 	if view.mode == "world":

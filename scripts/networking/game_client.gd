@@ -43,6 +43,7 @@ signal disaster_changed
 signal race_changed
 signal boat_changed
 signal horse_changed
+signal train_changed
 signal car_changed
 signal inventory_changed
 signal blueprints_changed
@@ -100,6 +101,9 @@ var disaster_stamp: float = 0.0
 var race: Dictionary = {"active": false, "t": 0.0, "next": 0, "pts": [], "best": 0, "board": []}
 var race_stamp: float = 0.0
 var mounted: bool = false   # سوار اسب (از سرور)
+var riding: bool = false    # سوار قطار (از سرور)
+var train_line: int = -1
+var train_car: int = 0
 var _train_clock: float = 0.0
 var _train_clock_msec: int = -1
 var driving: bool = false   # پشت‌فرمان ماشین (از سرور)
@@ -596,6 +600,19 @@ func on_horse(on: bool) -> void:
 	horse_changed.emit()
 
 
+## کد سرور: -1 = پیاده؛ وگرنه شمارهٔ خط × ۱۶ + شمارهٔ واگن.
+func on_train(code: int) -> void:
+	riding = code >= 0
+	train_line = floori(float(code) / 16.0) if code >= 0 else -1
+	train_car = code % 16 if code >= 0 else 0
+	train_changed.emit()
+
+
+func toggle_train() -> void:
+	if is_logged_in:
+		_tx("c2s_train", [])
+
+
 func toggle_horse() -> void:
 	if is_logged_in:
 		_tx("c2s_horse", [])
@@ -835,6 +852,8 @@ func on_login_result(ok: bool, error: String, info: Dictionary) -> void:
 	boating = false
 	mounted = false
 	driving = false
+	riding = false
+	train_line = -1
 	if not ok:
 		login_failed.emit(error)
 		return
