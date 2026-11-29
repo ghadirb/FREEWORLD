@@ -483,7 +483,7 @@ const TERRAIN_MAX_UNITS := 24       # حداکثر ۳ متر بلندی
 const TERRAIN_ADMIN_MIN_UNITS := -80   # ابزار مدیر: تا ۱۰ متر عمق
 const TERRAIN_ADMIN_MAX_UNITS := 160   # ابزار مدیر: تا ۲۰ متر بلندی
 ## ابزار شکل‌دهی زمین برای مدیر (World Mode): کوه، دریاچه، صاف کردن
-const GOD_SHAPES := ["mountain", "lake", "flatten"]
+const GOD_SHAPES := ["mountain", "lake", "flatten", "island"]
 # قوانین جهان (پروتکل ۲۲، حس WorldBox): آتش‌سوزی درخت‌ها و رشد جنگل. فقط روی درخت‌های ساخته‌شده/کاشته‌شده (god) اثر دارد.
 ## رنگ کشورها (به ترتیب شمارهٔ رنگ در Civ.COLOR_COUNT)
 const CIV_COLORS := [Color("e6504a"), Color("4a8be6"), Color("4ac86a"), Color("a05ae6"), Color("f0963c"), Color("3cc8c8")]
@@ -507,6 +507,8 @@ const FIRE_HURT_AMOUNT := 4.0        # سلامت کم‌شده در هر ضرب
 const NFIRE_MAX := 60                # سقف هم‌زمان درخت طبیعی در حال سوختن (برای سبک ماندن سرور)
 const SHAPE_RADIUS := 5                # شعاع به رأس (هر رأس ۲ متر → ۱۰ متر)
 const SHAPE_MOUNTAIN_UNITS := 64       # هر بار بلندی مرکز کوه (۸ متر)
+const SHAPE_ISLAND_TOP := 1.2          # بلندی جزیره از سطح دریا (متر)؛ آب زیر ۰٫۲ متر است
+const SHAPE_ISLAND_PLATEAU := 0.5      # بخش مرکزیِ شعاع که کاملاً به بلندی جزیره می‌رسد (بقیه ساحل شیب‌دار)
 const SHAPE_LAKE_FLOOR := -1.5         # کف دریاچه (متر)؛ آب زیر ۰٫۲ متر است
 const TERRAIN_MAX_EDITS := 6000     # سقف رأس‌های تغییرکرده در هر شهر
 const TERRAIN_DIG_STRENGTH := [4, 2, 1]  # بیل معمولی ۳×۳: بر اساس فاصلهٔ منهتن از مرکز

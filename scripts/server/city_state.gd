@@ -2589,7 +2589,7 @@ func _terraform(player_name: String, x: float, z: float, tool: String, pos: Vect
 	return {"ok": true, "item": item, "count": n, "changes": changed, "mode": "dig" if sign < 0 else "fill"}
 
 
-## ابزار شکل‌دهی زمین برای مدیر: mountain (کوه)، lake (دریاچه)، flatten (صاف کردن به ارتفاع مرکز).
+## ابزار شکل‌دهی زمین برای مدیر: mountain (کوه)، lake (دریاچه)، flatten (صاف کردن به ارتفاع مرکز)، island (جزیره از دل آب).
 ## فقط روی لایهٔ ویرایش زمین عمل می‌کند؛ زمین پایه از Seed دست‌نخورده می‌ماند.
 func shape_terrain(actor: String, kind: String, x: float, z: float) -> Dictionary:
 	if not FWConst.is_admin(role_of(actor)):
@@ -2624,6 +2624,12 @@ func shape_terrain(actor: String, kind: String, x: float, z: float) -> Dictionar
 						nu = old + int(round((FWConst.SHAPE_LAKE_FLOOR - h) * w / FWConst.TERRAIN_UNIT))
 				"flatten":
 					nu = old + int(round((center_h - h) * w / FWConst.TERRAIN_UNIT))
+				"island":
+					# سکوی هموار در مرکز و ساحل شیب‌دار تا لبه؛ فقط بالا می‌برد (جزیره از دل دریا بیرون می‌آید)
+					var f := float(FWConst.SHAPE_ISLAND_PLATEAU)
+					var iw := 1.0 if d <= f * float(rad) else 0.5 * (1.0 + cos(PI * (d / float(rad) - f) / (1.0 - f)))
+					if h < FWConst.SHAPE_ISLAND_TOP:
+						nu = old + int(round((FWConst.SHAPE_ISLAND_TOP - h) * iw / FWConst.TERRAIN_UNIT))
 			nu = clampi(nu, FWConst.TERRAIN_ADMIN_MIN_UNITS, FWConst.TERRAIN_ADMIN_MAX_UNITS)
 			if nu != old:
 				plan.append([ix, iz, nu])

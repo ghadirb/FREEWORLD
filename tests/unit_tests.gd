@@ -141,6 +141,7 @@ func _init() -> void:
 	test_batch_build()
 	test_blueprints()
 	test_terrain_shapes()
+	test_island_tool()
 	test_villages()
 	test_scenarios()
 	test_gallery_and_rooms()
@@ -4142,6 +4143,36 @@ func _open_ground(c, role: String) -> Vector2:
 			if c.terrain_check(role, v, FWConst.SHAPE_RADIUS) == "" and c.world.height_at(float(gx), float(gz)) >= 1.0:
 				return Vector2(gx, gz)
 	return Vector2(-1, -1)
+
+
+func test_island_tool() -> void:
+	print("[admin island tool]")
+	var cs = CityState.new(12345)
+	_login(cs, "root")
+	cs.accounts["root"]["role"] = FWConst.ROLE_WORLD_ADMIN
+	_login(cs, "pat")
+	var sea := Vector2(-1.0e9, 0.0)
+	for gx in range(-280, 700, 10):
+		for gz in range(-280, 700, 10):
+			var v: Vector2i = CityState.terrain_vertex(float(gx), float(gz))
+			if cs.world.height_at(float(gx), float(gz)) < -0.5 and cs.world.height_at(float(gx) + 12.0, float(gz)) < -0.5 and cs.world.height_at(float(gx) - 12.0, float(gz)) < -0.5 and cs.terrain_check(FWConst.ROLE_WORLD_ADMIN, v, FWConst.SHAPE_RADIUS) == "":
+				sea = Vector2(gx, gz)
+				break
+		if sea.x > -1.0e8:
+			break
+	check(sea.x > -1.0e8, "found open sea for the island test")
+	if sea.x < -1.0e8:
+		return
+	check(cs.shape_terrain("pat", "island", sea.x, sea.y)["error"] == "forbidden", "normal players cannot make islands")
+	var r: Dictionary = cs.shape_terrain("root", "island", sea.x, sea.y)
+	check(r["ok"], "island tool works in open sea")
+	var top: float = cs.world.height_at(sea.x, sea.y)
+	check(top >= FWConst.SHAPE_ISLAND_TOP - 0.2 and top <= FWConst.SHAPE_ISLAND_TOP + 0.2, "island centre rises above the water (%.2f)" % top)
+	var beach: float = cs.world.height_at(sea.x + float(FWConst.SHAPE_RADIUS) * FWConst.TERRAIN_EDIT_STEP * 0.8, sea.y)
+	check(beach < top, "island has a sloping beach")
+	check(cs.world.height_at(sea.x + 30.0, sea.y) < -0.5, "island does not leak outside its radius")
+	var back = CityState.from_dict(JSON.parse_string(JSON.stringify(cs.to_dict())))
+	check(back != null and absf(back.world.height_at(sea.x, sea.y) - top) < 0.01, "island survives save and load")
 
 
 func test_terrain_shapes() -> void:
