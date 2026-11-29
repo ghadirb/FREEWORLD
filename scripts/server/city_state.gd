@@ -66,6 +66,8 @@ var disaster: Dictionary = {"kind": "", "t": 0.0}   # حادثهٔ جاری؛ م
 var disaster_cooldown: float = 0.0
 var cap_scale: int = 1                        # مقیاس ظرفیت ساخت‌وساز این جهان (×۱ تا ×۸؛ ذخیره می‌شود)
 var resource_speed: float = 1.0               # قانون جهان: ضریب سرعت بازتولید منابع (ذخیره می‌شود)
+var food_chain: bool = false                  # قانون جهان: شکارچی و شکار (ذخیره می‌شود)
+var hunt_kills: Array = []                   # شکارهای تازهٔ این گام؛ سرور تخلیه می‌کند
 var creature_mode: String = "calm"            # قانون جهان: رفتار موجودات (ذخیره می‌شود)
 var forest_growth: bool = false              # قانون جهان: درخت‌ها خودبه‌خود تکثیر می‌شوند (ذخیره می‌شود)
 var fire: Dictionary = {}                    # شناسهٔ درخت در حال سوختن -> ثانیهٔ باقی‌مانده؛ موقت و ذخیره‌نشده
@@ -708,6 +710,8 @@ func set_world(actor: String, key: String, value: Variant) -> Dictionary:
 			weather = str(value)
 		"forest_growth":
 			forest_growth = bool(value)
+		"food_chain":
+			food_chain = bool(value)
 		"creature_mode":
 			if not FWConst.CREATURE_MODES.has(str(value)):
 				return {"ok": false, "error": "bad_request"}
@@ -769,7 +773,7 @@ func disaster_public() -> Dictionary:
 
 
 func world_public() -> Dictionary:
-	return {"time_speed": time_speed, "weather": weather, "creative": creative, "forest_growth": forest_growth, "resource_speed": resource_speed, "creature_mode": creature_mode, "cap_scale": cap_scale, "rockets": rockets}
+	return {"time_speed": time_speed, "weather": weather, "creative": creative, "forest_growth": forest_growth, "resource_speed": resource_speed, "creature_mode": creature_mode, "food_chain": food_chain, "cap_scale": cap_scale, "rockets": rockets}
 
 
 func set_role(actor: String, target: String, role: String) -> Dictionary:
@@ -1737,30 +1741,93 @@ func _god_spot_ok(x: float, z: float) -> bool:
 ## حیوانات آرام راه می‌روند: هدف تصادفی نزدیک، فقط روی خشکی و بیرون از ساختمان‌ها.
 ## threats: جای بازیکن‌ها (x, z) برای حالت «ترسو»؛ بدون آن همه‌چیز مثل حالت آرام است.
 func god_step(dt: float, threats: Array = []) -> void:
+	var foxes: Array = []
+	var zoo_doors: Array = []
+	var counts := {}
+	if food_chain:
+		for oid in god:
+			var og: Dictionary = god[oid]
+			if str(og["kind"]) == "fox":
+				foxes.append(Vector2(float(og["x"]), float(og["z"])))
+			elif FWConst.is_animal(str(og["kind"])):
+				counts[str(og["kind"])] = int(counts.get(str(og["kind"]), 0)) + 1
+		for bid in buildings:
+			if str(buildings[bid]["type"]) == "zoo":
+				zoo_doors.append(door_point(buildings[bid]))
+	var killed := {}
 	for id in god:
 		var g: Dictionary = god[id]
 		if not FWConst.is_animal(str(g["kind"])):
 			continue
+		if killed.has(id):
+			continue
+		var kind := str(g["kind"])
 		var pos := Vector2(float(g["x"]), float(g["z"]))
 		var target := Vector2(float(g["tx"]), float(g["tz"]))
 		var boost := 1.0
-		if creature_mode == "skittish" and not threats.is_empty():
+		var scares: Array = []
+		if creature_mode == "skittish":
+			scares.append_array(threats)
+		if food_chain and FWConst.HUNT_PREY.has(kind):
+			scares.append_array(foxes)
+		var flee_boost := FWConst.SKITTISH_BOOST if creature_mode == "skittish" else FWConst.FLEE_BOOST
+		var flee_range := FWConst.SKITTISH_RANGE if creature_mode == "skittish" else FWConst.FLEE_RANGE
+		if not scares.is_empty():
 			var near := Vector2.ZERO
-			var best := FWConst.SKITTISH_RANGE
-			for t in threats:
+			var best := flee_range
+			for t in scares:
 				var dd: float = pos.distance_to(t)
 				if dd < best:
 					best = dd
 					near = t
-			if best < FWConst.SKITTISH_RANGE:
+			if best < flee_range:
 				var away: Vector2 = (pos - near).normalized() if best > 0.01 else Vector2.RIGHT
 				var ft: Vector2 = pos + away * 4.0
 				g["tx"] = ft.x
 				g["tz"] = ft.y
 				g["wait"] = 0.5
 				target = ft
-				boost = FWConst.SKITTISH_BOOST
-		elif creature_mode == "social" and pos.distance_to(target) < 0.3 and float(g["wait"]) <= dt:
+				boost = flee_boost
+		if food_chain and kind == "fox":
+			g["full"] = maxf(float(g.get("full", 0.0)) - dt, 0.0)
+			if float(g["full"]) <= 0.0:
+				var prey_id = null
+				var pbest := FWConst.HUNT_RANGE
+				for pid in god:
+					var pg: Dictionary = god[pid]
+					var pk := str(pg["kind"])
+					if killed.has(pid) or not FWConst.HUNT_PREY.has(pk) or float(pg.get("young", 0.0)) > 0.0:
+						continue
+					if int(counts.get(pk, 0)) <= FWConst.HUNT_MIN_PREY:
+						continue
+					var pp := Vector2(float(pg["x"]), float(pg["z"]))
+					var pd: float = pos.distance_to(pp)
+					if pd >= pbest:
+						continue
+					var safe := false
+					for zd in zoo_doors:
+						if pp.distance_to(zd) <= FWConst.ZOO_RADIUS:
+							safe = true
+							break
+					if safe:
+						continue
+					pbest = pd
+					prey_id = pid
+				if prey_id != null:
+					var tp := Vector2(float(god[prey_id]["x"]), float(god[prey_id]["z"]))
+					if pbest <= FWConst.HUNT_CATCH:
+						killed[prey_id] = true
+						hunt_kills.append(int(prey_id))
+						var pk2 := str(god[prey_id]["kind"])
+						counts[pk2] = int(counts.get(pk2, 0)) - 1
+						g["full"] = FWConst.HUNT_REST
+					else:
+						g["tx"] = tp.x
+						g["tz"] = tp.y
+						g["wait"] = 0.5
+						target = tp
+						boost = FWConst.HUNT_BOOST
+		if boost == 1.0 and creature_mode == "social" and pos.distance_to(target) < 0.3 and float(g["wait"]) <= dt:
 			var mate := _nearest_mate(id, pos)
 			if mate != Vector2.INF and pos.distance_to(mate) > FWConst.SOCIAL_GAP:
 				g["tx"] = lerpf(pos.x, mate.x, 0.5)
@@ -1783,6 +1850,8 @@ func god_step(dt: float, threats: Array = []) -> void:
 		else:
 			g["tx"] = pos.x
 			g["tz"] = pos.y
+	for kid in killed:
+		god.erase(kid)
 
 
 ## نزدیک‌ترین هم‌نوع زنده در SOCIAL_RANGE (برای حالت «اجتماعی»)؛ Vector2.INF اگر نبود.
@@ -3015,6 +3084,7 @@ func to_dict() -> Dictionary:
 		"forest_growth": forest_growth,
 		"resource_speed": resource_speed,
 		"creature_mode": creature_mode,
+		"food_chain": food_chain,
 		"cap_scale": cap_scale,
 		"bread_price": bread_price,
 		"market": market,
@@ -3236,6 +3306,7 @@ static func from_dict(d: Dictionary):
 	cs.forest_growth = bool(d.get("forest_growth", false))
 	var rsv := float(d.get("resource_speed", 1.0))
 	cs.resource_speed = rsv if FWConst.RESOURCE_SPEEDS.has(rsv) else 1.0
+	cs.food_chain = bool(d.get("food_chain", false))
 	var cmv := str(d.get("creature_mode", "calm"))
 	cs.creature_mode = cmv if FWConst.CREATURE_MODES.has(cmv) else "calm"
 	cs.cap_scale = int(d.get("cap_scale", 1)) if FWConst.CAP_SCALES.has(int(d.get("cap_scale", 1))) else 1

@@ -61,6 +61,7 @@ signal mine_node_changed(idx: int, alive: bool)
 var net: Node
 var creative: bool = false  # حالت خلاقانهٔ جهان (از سرور)
 var resource_speed: float = 1.0  # قانون جهان: سرعت بازتولید منابع (از سرور)
+var food_chain: bool = false  # قانون جهان: شکارچی و شکار (از سرور)
 var creature_mode: String = "calm"  # قانون جهان: رفتار موجودات (از سرور)
 var forest_growth: bool = false  # قانون جهان: رشد جنگل (از سرور)
 var rockets: Array = []   # موشک‌های قابل پرتاب [[x, z]] از سرور
@@ -949,6 +950,7 @@ func _apply_world(w: Dictionary) -> void:
 	forest_growth = bool(w.get("forest_growth", forest_growth))
 	resource_speed = float(w.get("resource_speed", resource_speed))
 	creature_mode = str(w.get("creature_mode", creature_mode))
+	food_chain = bool(w.get("food_chain", food_chain))
 	cap_scale = int(w.get("cap_scale", cap_scale))
 	var rk: Variant = w.get("rockets", null)
 	if rk is Array:

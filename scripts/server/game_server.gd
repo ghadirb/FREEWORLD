@@ -280,6 +280,10 @@ func _process(delta: float) -> void:
 			var tp: Vector3 = peers[tpid].get("pos", Vector3.ZERO)
 			threats.append(Vector2(tp.x, tp.z))
 	cs.god_step(dt, threats)
+	if not cs.hunt_kills.is_empty():
+		cs.hunt_kills.clear()
+		_broadcast("s2c_god", cs.god_public())
+		_dirty = true
 	var born: bool = cs.breed_step(dt)
 	if cs.fire_step(dt) or cs.growth_step(dt) or born:
 		_broadcast("s2c_god", cs.god_public())

@@ -3884,6 +3884,37 @@ func test_world_rules() -> void:
 				sb = Vector2(float(cm.god[s2["id"]]["x"]), float(cm.god[s2["id"]]["z"]))
 				min_gap = minf(min_gap, sa.distance_to(sb))
 			check(min_gap < FWConst.SOCIAL_GAP + 1.5, "herding animals come together")
+	# زنجیرهٔ غذایی
+	var fc = CityState.new(5252)
+	fc.provision_admin("maker", "secret-secret-1", FWConst.ROLE_CITY_ADMIN)
+	_login(fc, "mortal")
+	check(not fc.food_chain and not bool(fc.world_public()["food_chain"]), "food chain defaults to off")
+	check(fc.set_world("mortal", "food_chain", true)["error"] == "forbidden", "players cannot enable the food chain")
+	if cland != Vector2.ZERO:
+		var fxr: Dictionary = fc.god_action("maker", "add", "fox", cland.x, cland.y)
+		check(fxr["ok"], "an admin creates a fox")
+		var rab: Array = []
+		for k in range(5):
+			var rr: Dictionary = fc.god_action("maker", "add", "rabbit", cland.x + 1.5 + 0.8 * float(k), cland.y)
+			if rr["ok"]:
+				rab.append(rr["id"])
+		var n_before: int = fc.god.size()
+		for i in range(200):
+			fc.god_step(0.25)
+		check(fc.god.size() == n_before, "foxes do not hunt while the law is off")
+		check(fc.set_world("maker", "food_chain", true)["ok"] and fc.food_chain, "admin enables the food chain")
+		for i in range(400):
+			fc.god_step(0.25)
+		var left := 0
+		for rid in rab:
+			if fc.god.has(rid):
+				left += 1
+		check(left < rab.size(), "a fox catches a rabbit (%d of %d left)" % [left, rab.size()])
+		check(left >= FWConst.HUNT_MIN_PREY, "hunting stops before the species dies out (%d left)" % left)
+		check(not fc.hunt_kills.is_empty(), "kills are reported to the server")
+		fc.hunt_kills.clear()
+		var fcb = CityState.from_dict(JSON.parse_string(JSON.stringify(fc.to_dict())))
+		check(fcb != null and fcb.food_chain, "food chain survives save and load")
 	var cmb = CityState.from_dict(JSON.parse_string(JSON.stringify(cm.to_dict())))
 	check(cmb != null and cmb.creature_mode == cm.creature_mode, "creature behavior survives save and load")
 	var rsb = CityState.from_dict(JSON.parse_string(JSON.stringify(rs.to_dict())))

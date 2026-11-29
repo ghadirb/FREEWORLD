@@ -1746,6 +1746,16 @@ func _god_mesh(kind: String) -> ArrayMesh:
 			mb.add_box(Vector3(0, 0.4, 0.25), Vector3(0.22, 0.22, 0.22), Color("d9cfc0"))
 			mb.add_box(Vector3(-0.06, 0.65, 0.25), Vector3(0.06, 0.28, 0.06), Color("d9cfc0"))
 			mb.add_box(Vector3(0.06, 0.65, 0.25), Vector3(0.06, 0.28, 0.06), Color("d9cfc0"))
+		"fox":
+			mb.add_box(Vector3(0, 0.45, 0), Vector3(0.38, 0.4, 0.85), Color("d9702a"))
+			mb.add_box(Vector3(0, 0.6, 0.5), Vector3(0.3, 0.3, 0.32), Color("d9702a"))
+			mb.add_box(Vector3(0, 0.55, 0.72), Vector3(0.14, 0.14, 0.14), Color("f2e8d8"))
+			mb.add_box(Vector3(-0.1, 0.82, 0.48), Vector3(0.08, 0.14, 0.08), Color("3a2a1a"))
+			mb.add_box(Vector3(0.1, 0.82, 0.48), Vector3(0.08, 0.14, 0.08), Color("3a2a1a"))
+			mb.add_box(Vector3(0, 0.5, -0.65), Vector3(0.16, 0.16, 0.5), Color("f2e8d8"))
+			for lx in [-0.12, 0.12]:
+				for lz in [-0.28, 0.28]:
+					mb.add_box(Vector3(lx, 0.12, lz), Vector3(0.08, 0.24, 0.08), Color("3a2a1a"))
 		"horned_sheep":
 			mb.add_box(Vector3(0, 0.6, 0), Vector3(0.65, 0.6, 1.1), Color("e8dcc4"))
 			mb.add_box(Vector3(0, 0.95, 0.65), Vector3(0.32, 0.4, 0.32), Color("7a5a3a"))

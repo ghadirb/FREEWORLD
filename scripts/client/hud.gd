@@ -2801,6 +2801,11 @@ func _build_admin_panel() -> void:
 		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rb.pressed.connect(func(): client.set_world("resource_speed", rsp))
 		rsrow.add_child(rb)
+	var chain_btn := UiTheme.button(Loc.t("law_food_chain"), Vector2(0, 56))
+	chain_btn.toggle_mode = true
+	chain_btn.pressed.connect(func(): client.set_world("food_chain", not client.food_chain))
+	v.add_child(chain_btn)
+	client.world_changed.connect(func(): chain_btn.button_pressed = client.food_chain)
 	v.add_child(_label(Loc.t("law_creature_mode"), 22, Color("c8f08a")))
 	var cmrow := HBoxContainer.new()
 	cmrow.add_theme_constant_override("separation", 8)
