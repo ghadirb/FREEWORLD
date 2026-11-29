@@ -8,7 +8,7 @@ const FWConst = preload("res://scripts/core/const.gd")
 ## مرکز شهر (سلول‌های میدان مرکزی دور آن‌اند؛ سازه‌ها بیرون از میدان ساخته می‌شوند).
 const CENTER := 64
 
-const ORDER := ["green_valley", "builder_playground", "god_sandbox", "island_castaway", "medieval_fort", "merchant_city", "frozen_north", "desert_caravan", "space_colony", "fantasy_realm", "war_front"]
+const ORDER := ["green_valley", "builder_playground", "god_sandbox", "island_castaway", "medieval_fort", "merchant_city", "frozen_north", "desert_caravan", "space_colony", "fantasy_realm", "war_front", "mars_colony"]
 
 const DEFS := {
 	"green_valley": {
@@ -91,6 +91,14 @@ const DEFS := {
 		"hour": 16.0, "weather": "fog", "time_speed": 1.0, "forest_growth": false, "npcs": 5,
 		"structures": ["ruined_fort", "siege_wall", "trench_line", "war_camp", "barracks", "watch_tower", "well", "obelisk", "stable"],
 		"trees": 4, "animals": {},
+	},
+	# جهان مریخ (اقلیم mars): خاک سرخ، مزرعهٔ گلسنگ به‌جای جنگل (چوب می‌دهد)، آسمان کهربایی، جاذبهٔ کم؛ موشک، گنبد، آزمایشگاه و دکل یخ.
+	"mars_colony": {
+		"seed": 733, "premium": true, "creative": false, "climate": "mars",
+		"money": 650, "items": {"stone": 60, "wood": 40, "glass": 30, "iron": 14, "brick": 14},
+		"hour": 13.0, "weather": "clear", "time_speed": 1.0, "forest_growth": false, "npcs": 4,
+		"structures": ["landing_pad", "rocket", "habitat_dome", "mars_lab", "ice_drill", "solar_field", "well", "obelisk"],
+		"trees": 8, "animals": {},
 	},
 }
 
@@ -657,6 +665,21 @@ static func structure(kind: String, rng: RandomNumberGenerator) -> Array:
 			# آزمایشگاه سنگی با کتابخانه، انبار و اتاق خواب (جهان فضایی)
 			_room_house(out, CENTER + 38, CENTER - 24, 5, 4, 4, "stone", [-2, 2], ["library", "store", "bedroom"])
 			_col(out, CENTER + 38, CENTER - 19, 0, 1, "lamp")
+		"mars_lab":
+			# آزمایشگاه آجری سرخ با کتابخانه، شومینه و اتاق خواب (جهان مریخ)
+			_room_house(out, CENTER + 38, CENTER - 24, 5, 4, 4, "brick", [-2, 2], ["library", "hearth", "bedroom"])
+			_col(out, CENTER + 38, CENTER - 19, 0, 1, "lamp")
+		"ice_drill":
+			# دکل حفاری یخ: چهار پایهٔ چوبی، دو حلقهٔ نرده، ستون سنگی مرکزی با چراغ بالا (جهان مریخ)
+			var ix := CENTER + 14
+			var iz := CENTER - 34
+			for c in [Vector2i(-2, -2), Vector2i(2, -2), Vector2i(-2, 2), Vector2i(2, 2)]:
+				_col(out, ix + c.x, iz + c.y, 0, 9, "wood")
+			_ring(out, ix, iz, 2, 4, 1, "fence")
+			_ring(out, ix, iz, 2, 9, 1, "fence")
+			_col(out, ix, iz, 0, 10, "stone")
+			_col(out, ix, iz, 10, 1, "lamp")
+			_level_group(out, 0, ix, iz, 3, 3)
 		"solar_field":
 			# مزرعهٔ خورشیدی: سه ردیف تیرک با صفحهٔ شیشه‌ای بالای آن (جهان فضایی)
 			for row in range(3):

@@ -5,7 +5,7 @@ extends RefCounted
 const FWConst = preload("res://scripts/core/const.gd")
 
 var seed_value: int
-## اقلیم: temperate (پیش‌فرض، بدون تغییر نسبت به نسخه‌های قبل)، winter (برف و کاج)، desert (شن و نخل)، moon (خاک ماه و ستون‌های بلور)، fantasy (چمن جادویی و جنگل درخشان)، war (زمین سوخته و جنگل مرده).
+## اقلیم: temperate (پیش‌فرض، بدون تغییر نسبت به نسخه‌های قبل)، winter (برف و کاج)، desert (شن و نخل)، moon (خاک ماه و ستون‌های بلور)، mars (خاک سرخ و مزرعهٔ گلسنگ)، fantasy (چمن جادویی و جنگل درخشان)، war (زمین سوخته و جنگل مرده).
 ## فقط برچسب زیست‌بوم و منابع را عوض می‌کند؛ ارتفاع، آب، روستا و معدن همان Seed است.
 var climate: String = "temperate"
 var _base := FastNoiseLite.new()
@@ -130,6 +130,8 @@ func biome_from(h: float, moisture: float) -> String:
 				return "glow_forest"
 			"war":
 				return "dead_forest"
+			"mars":
+				return "lichen_field"
 		return "forest"
 	match climate:
 		"winter":
@@ -142,12 +144,14 @@ func biome_from(h: float, moisture: float) -> String:
 			return "enchanted_meadow"
 		"war":
 			return "wasteland"
+		"mars":
+			return "red_dust"
 	return "plain"
 
 
 ## آیا این زیست‌بوم درخت‌زار است؟ (جنگل معمولی، جنگل برفی، واحه، بلورزار ماه)
 static func is_wooded(biome: String) -> bool:
-	return biome == "forest" or biome == "snow_forest" or biome == "oasis" or biome == "crystal_field" or biome == "glow_forest" or biome == "dead_forest"
+	return biome == "forest" or biome == "snow_forest" or biome == "oasis" or biome == "crystal_field" or biome == "glow_forest" or biome == "dead_forest" or biome == "lichen_field"
 
 
 ## آیا این زیست‌بوم کوهستانی است؟ (کوه معمولی و صخره‌های صحرا)
@@ -209,7 +213,7 @@ func _resource_in_cell_raw(rx: int, rz: int) -> Dictionary:
 	var roll := _h01(rx, rz, 3)
 	var kind := ""
 	match biome:
-		"forest", "snow_forest", "crystal_field", "glow_forest", "dead_forest":
+		"forest", "snow_forest", "crystal_field", "glow_forest", "dead_forest", "lichen_field":
 			if roll < 0.30:
 				kind = "tree"
 			elif roll < 0.33:
@@ -230,6 +234,14 @@ func _resource_in_cell_raw(rx: int, rz: int) -> Dictionary:
 				kind = "tree"
 			elif roll < 0.10:
 				kind = "rock"
+		"red_dust":
+			# خاک سرخ مریخ: تخته‌سنگ و رس آهن‌دار فراوان، گیاه کم
+			if roll < 0.015:
+				kind = "tree"
+			elif roll < 0.10:
+				kind = "rock"
+			elif roll < 0.13:
+				kind = "clay"
 		"wasteland":
 			# زمین جنگ‌زده: درخت سوخته کم، سنگ و آوار فراوان
 			if roll < 0.015:
@@ -539,5 +551,9 @@ static func biome_color(biome: String) -> Color:
 			return Color("7a6a55")
 		"dead_forest":
 			return Color("55483a")
+		"red_dust":
+			return Color("b5623f")
+		"lichen_field":
+			return Color("8a3f2e")
 		_:
 			return Color("7fbf5a")

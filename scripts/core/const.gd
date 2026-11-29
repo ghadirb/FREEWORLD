@@ -140,7 +140,7 @@ const TIME_SCALE := 60.0
 const TIME_SPEEDS := [0.0, 1.0, 4.0, 10.0]
 const WEATHERS := ["clear", "rain", "fog"]
 # اقلیم جهان (فقط ظاهر زمین، نوع درخت و منابع؛ ارتفاع و آب همان Seed است). پیش‌فرض «temperate» دقیقاً مثل قبل است.
-const CLIMATES := ["temperate", "winter", "desert", "moon", "fantasy", "war"]
+const CLIMATES := ["temperate", "winter", "desert", "moon", "fantasy", "war", "mars"]
 # حوادث طبیعی (فقط مدیران آغاز می‌کنند؛ موقت، ذخیره نمی‌شوند، در گزارش مدیریتی ثبت می‌شوند).
 # طوفان: بیرون از ساختمان انرژی دو برابر سریع‌تر تمام می‌شود و مزارع ۵۰٪ سریع‌تر محصول می‌دهند. زلزله: فقط لرزش (بدون خسارت به دارایی).
 const DISASTERS := {"storm": 60.0, "quake": 10.0}
@@ -640,8 +640,8 @@ static func scaled_cap(base: int, scale: int) -> int:
 	return base * (scale if CAP_SCALES.has(scale) else 1)
 
 # سفر بین سیاره‌ها (پروتکل ۵۹، docs/VOYAGE.md): مقصد ← جهان آمادهٔ همان سیاره. هزینه در جهان معمولی؛ در Creative رایگان.
-const VOYAGE_DESTS := {"earth": "green_valley", "moon": "space_colony", "fantasy": "fantasy_realm", "war": "war_front"}
-const VOYAGE_ORDER := ["earth", "moon", "fantasy", "war"]
+const VOYAGE_DESTS := {"earth": "green_valley", "moon": "space_colony", "fantasy": "fantasy_realm", "war": "war_front", "mars": "mars_colony"}
+const VOYAGE_ORDER := ["earth", "moon", "mars", "fantasy", "war"]
 const VOYAGE_COST := {"iron": 4, "coal": 6}
 const VOYAGE_FEE := 300
 const VOYAGE_DONE_KEEP := 20

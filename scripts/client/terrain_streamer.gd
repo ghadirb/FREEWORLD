@@ -56,6 +56,11 @@ func setup(world_gen, view_radius: int) -> void:
 			mb.add_cylinder(Vector3.ZERO, 0.22, 0.16, 1.9, 6, Color("e9e2f5"))
 			mb.add_cylinder(Vector3(0, 1.5, 0), 1.5, 0.2, 0.9, 8, Color("c06ad8"))
 			mb.add_cylinder(Vector3(0, 2.2, 0), 0.9, 0.0, 0.8, 8, Color("5fd9c9"))
+		"mars":
+			# برج گلسنگ: ساقهٔ زنگاری با دو کلاهک سرخ-نارنجی (فقط ظاهر؛ برداشتش چوب می‌دهد)
+			mb.add_cylinder(Vector3.ZERO, 0.2, 0.15, 1.6, 6, Color("6b3a2a"))
+			mb.add_cylinder(Vector3(0, 1.3, 0), 0.9, 0.12, 0.7, 7, Color("c4572f"))
+			mb.add_cylinder(Vector3(0.3, 1.9, 0.1), 0.55, 0.0, 0.7, 6, Color("e08a4a"))
 		"war":
 			# درخت سوخته: تنهٔ سیاه شکسته با دو شاخهٔ لخت
 			mb.add_cylinder(Vector3.ZERO, 0.22, 0.12, 2.4, 5, Color("2c2622"))
@@ -212,6 +217,13 @@ func _climate_tint(col: Color, biome: String, h: float) -> Color:
 				return Color("5aa0e0")
 			if biome == "mountain":
 				return col.lerp(Color("c9b5ff"), smoothstep(10.0, 20.0, h))
+		"mars":
+			if biome == "beach":
+				return col.lerp(Color("a8765a"), 0.6)
+			if biome == "water":
+				return Color("6f8fa8")
+			if biome == "mountain":
+				return col.lerp(Color("7a3b2a"), smoothstep(12.0, 22.0, h))
 		"war":
 			if biome == "beach":
 				return col.lerp(Color("5f574c"), 0.6)

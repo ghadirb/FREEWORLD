@@ -13,6 +13,7 @@
 | `space_colony` | پایگاه فضایی | 411 | ویژه، اقلیم ماه | جهان فضایی (`docs/SPACE.md`) |
 | `fantasy_realm` | قلمرو فانتزی | 598 | ویژه، اقلیم fantasy | `docs/FANTASY_WAR.md` |
 | `war_front` | جبههٔ جنگ | 654 | ویژه، اقلیم war | `docs/FANTASY_WAR.md` |
+| `mars_colony` | مستعمرهٔ مریخ | 733 | ویژه، اقلیم mars | `docs/SPACE.md` |
 
 Seedها با اسکن ۳۰۰ Seed انتخاب شده‌اند (بیشترین آب، کوه، جنگل، دشت، روستا).
 

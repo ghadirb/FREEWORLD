@@ -4,12 +4,18 @@ extends RefCounted
 
 const EARTH_G := 9.8
 const MOON_G := 1.62
+const MARS_G := 3.71   # مریخ: حدود ۰٫۳۸ زمین؛ پرش حدود ۲٫۶ برابر بلندتر
 const JUMP_SPEED := 3.6  # متر بر ثانیهٔ رو به بالا هنگام پرش
 const SERVER_SLACK := 0.25  # حاشیهٔ تأخیر شبکه برای سقف ارتفاعی که سرور می‌پذیرد
 
 
 static func g(climate: String) -> float:
-	return MOON_G if climate == "moon" else EARTH_G
+	match climate:
+		"moon":
+			return MOON_G
+		"mars":
+			return MARS_G
+	return EARTH_G
 
 
 ## بیشینهٔ ارتفاع یک پرش (متر).

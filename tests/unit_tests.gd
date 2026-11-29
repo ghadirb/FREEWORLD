@@ -3650,7 +3650,7 @@ func test_villages() -> void:
 
 func test_scenarios() -> void:
 	print("[scenarios]")
-	check(Scenarios.ids().size() == 11, "eleven ready-made worlds")
+	check(Scenarios.ids().size() == 12, "twelve ready-made worlds")
 	var free := 0
 	var premium := 0
 	for id in Scenarios.ids():
@@ -3943,6 +3943,64 @@ func test_climates() -> void:
 		if mcs.blocks.has(Vector3i(rocket_x + 1, ry, rocket_z)) and str(mcs.blocks[Vector3i(rocket_x + 1, ry, rocket_z)][0]) == "brick" and rocket_base < 0:
 			rocket_base = ry
 	check(mcs.world.climate == "moon" and lamp_y == rocket_base + 10, "the rocket stands level on the landing pad with its lamp on top (base %d, lamp %d)" % [rocket_base, lamp_y])
+	# --- مریخ: اقلیم، جاذبه، جهان آماده، سفر ---
+	const MarsVoyage = preload("res://scripts/server/voyage.gd")
+	var mr_wg = WG.new(733)
+	mr_wg.climate = "mars"
+	var mr_base = WG.new(733)
+	var mr_seen := {}
+	var mr_same_h := true
+	var mr_kinds := {}
+	for iz in range(0, 640, 16):
+		for ix in range(0, 640, 16):
+			mr_seen[mr_wg.biome_at(float(ix), float(iz))] = true
+			if absf(mr_wg.height_at(float(ix), float(iz)) - mr_base.height_at(float(ix), float(iz))) > 0.0001:
+				mr_same_h = false
+	for rz in range(0, 160):
+		for rx in range(0, 160):
+			var mr_r: Dictionary = mr_wg.resource_in_cell(rx, rz)
+			if not mr_r.is_empty():
+				mr_kinds[mr_r["kind"]] = true
+	var mr_ok := true
+	for b in mr_seen:
+		if not ["water", "beach", "mountain", "red_dust", "lichen_field"].has(b):
+			mr_ok = false
+	check(mr_ok and mr_seen.has("red_dust") and mr_seen.has("lichen_field"), "mars has red dust and lichen fields only (%s)" % str(mr_seen.keys()))
+	check(mr_same_h, "mars never changes terrain height")
+	check(WG.is_wooded("lichen_field") and not WG.is_wooded("red_dust"), "lichen field gives wood, red dust does not")
+	check(WG.biome_color("red_dust") != WG.biome_color("plain") and WG.biome_color("lichen_field") != WG.biome_color("forest") and WG.biome_color("red_dust") != WG.biome_color("regolith"), "mars biomes have their own colours")
+	check(mr_kinds.has("tree") and mr_kinds.has("rock") and mr_kinds.has("clay"), "mars has lichen towers, rocks and clay (%s)" % str(mr_kinds.keys()))
+	check(FWConst.CLIMATES.has("mars") and Scenarios.climate("mars_colony") == "mars" and Scenarios.is_premium("mars_colony"), "mars colony uses the mars climate")
+	check(Story.cast_for("mars_colony").size() == 4 and Story.legend_entries("mars_colony").size() == 4, "mars colony has a cast and a four-step legend")
+	var mr_names := []
+	for e in Story.entries_for("mars", false):
+		mr_names.append(e["id"])
+	check(mr_names.has("red_walker") and mr_names.has("red_base") and not mr_names.has("dust_walker") and not mr_names.has("ash_walker"), "mars entries appear only on mars")
+	var mr_loc_ok := true
+	for lang in ["fa", "en"]:
+		Loc.lang = lang
+		for e in Story.entries_for("mars", false, "mars_colony"):
+			if Loc.t("book_" + str(e["id"])) == "book_" + str(e["id"]) or Loc.t("book_" + str(e["id"]) + "_d") == "book_" + str(e["id"]) + "_d":
+				mr_loc_ok = false
+		if Loc.t("planet_mars") == "planet_mars" or Loc.t("scen_mars_colony") == "scen_mars_colony" or Loc.t("scen_mars_colony_desc") == "scen_mars_colony_desc":
+			mr_loc_ok = false
+	Loc.lang = "fa"
+	check(mr_loc_ok, "every mars entry, planet and world has Persian and English text")
+	var mr_cs = CityState.new(733)
+	var mr_built: int = ScenarioApply.apply(mr_cs, "mars_colony")
+	check(mr_built > 400, "mars colony builds a rich set of structures (%d blocks)" % mr_built)
+	var mr_centre := 0
+	for v in mr_cs.blocks:
+		if absi(v.x - Scenarios.CENTER) < 12 and absi(v.z - Scenarios.CENTER) < 12:
+			mr_centre += 1
+	check(mr_centre == 0, "mars colony leaves the central square free")
+	check(mr_cs.world.climate == "mars" and mr_cs.rockets.size() == 1, "mars colony has a launchable rocket")
+	var mr_dg: int = ScenarioApply._ground_level(mr_cs, Scenarios.CENTER + 14, Scenarios.CENTER - 34)
+	check(mr_cs.blocks.has(Vector3i(Scenarios.CENTER + 14, mr_dg + 10, Scenarios.CENTER - 34)) and str(mr_cs.blocks[Vector3i(Scenarios.CENTER + 14, mr_dg + 10, Scenarios.CENTER - 34)][0]) == "lamp", "the ice drill stands with a lamp on top")
+	check(Gravity.g("mars") == Gravity.MARS_G and Gravity.is_low_gravity("mars") and Gravity.MARS_G > Gravity.MOON_G and Gravity.MARS_G < Gravity.EARTH_G, "mars gravity sits between the moon and Earth")
+	var mr_ratio: float = Gravity.max_height("mars") / Gravity.max_height("temperate")
+	check(mr_ratio > 2.4 and mr_ratio < 2.8 and Gravity.server_cap("mars") > Gravity.max_height("mars") and Gravity.max_height("mars") < Gravity.max_height("moon"), "a mars hop is about 2.6 times higher and stays server-safe")
+	check(FWConst.VOYAGE_DESTS.get("mars", "") == "mars_colony" and FWConst.VOYAGE_ORDER.has("mars") and MarsVoyage.scenario_of("mars") == "mars_colony", "the rocket can fly to mars")
 	var win2 = WG.new(297)
 	win2.climate = "winter"
 	var same := true
@@ -3979,7 +4037,7 @@ func test_story_book() -> void:
 		ids[e["id"]] = true
 		if not Story.ROLES.has(str(e["giver"])):
 			bad_role = true
-		if not kinds.has(str(e["kind"])) or not ["", "winter", "desert", "moon", "fantasy", "war"].has(str(e["climate"])) or int(e["reward"]) < 0 or int(e["reward"]) > 100:
+		if not kinds.has(str(e["kind"])) or not ["", "winter", "desert", "moon", "fantasy", "war", "mars"].has(str(e["climate"])) or int(e["reward"]) < 0 or int(e["reward"]) > 100:
 			bad_kind = true
 	check(not dup and not bad_role and not bad_kind, "book entries have unique ids, known roles and kinds, small rewards (%d entries)" % Story.ENTRIES.size())
 	var texts_ok := true

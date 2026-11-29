@@ -2275,6 +2275,10 @@ func _update_sky(h: float) -> void:
 		# جنگ: آسمان دودآلود خاکستری-قهوه‌ای
 		top = Color(0.04, 0.04, 0.05).lerp(Color(0.42, 0.4, 0.4), light)
 		horizon = Color(0.08, 0.07, 0.07).lerp(Color(0.62, 0.52, 0.45), light)
+	elif str(client.mirror.world.climate) == "mars":
+		# مریخ: آسمان کم‌رنگ کهربایی-صورتی (جو نازک و غبارآلود)
+		top = Color(0.05, 0.03, 0.04).lerp(Color(0.62, 0.45, 0.38), light)
+		horizon = Color(0.1, 0.06, 0.05).lerp(Color(0.88, 0.62, 0.45), light)
 	sky_mat.sky_top_color = top
 	sky_mat.sky_horizon_color = horizon
 	sky_mat.ground_horizon_color = horizon

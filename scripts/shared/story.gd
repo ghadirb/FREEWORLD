@@ -17,6 +17,7 @@ const CASTS := {
 	"desert_caravan": [["کاوه", "nomad"], ["گلنار", "innkeeper"], ["مهرداد", "smith"]],
 	"space_colony": [["سارا", "guide"], ["نیما", "smith"], ["آیدا", "elder"], ["کامران", "farmer"]],
 	"fantasy_realm": [["لیلا", "elder"], ["آرین", "guide"], ["دارا", "smith"], ["مینو", "farmer"], ["پریسا", "innkeeper"]],
+	"mars_colony": [["ماهان", "guide"], ["سیما", "smith"], ["نادر", "elder"], ["الهام", "farmer"]],
 	"war_front": [["رستم", "guide"], ["تهمینه", "smith"], ["سهراب", "hunter"], ["فرخ", "elder"], ["زرین", "farmer"]],
 }
 
@@ -119,6 +120,11 @@ const ENTRIES := [
 	{"id": "dead_wood", "kind": "biome", "a": ["dead_forest"], "b": 0, "reward": 20, "giver": "hunter", "climate": "war"},
 	{"id": "warlord_hill", "kind": "biome", "a": ["mountain"], "b": 16, "reward": 35, "giver": "smith", "climate": "war"},
 	{"id": "wall_builder", "kind": "blocks_of", "a": "stone", "b": 60, "reward": 40, "giver": "smith", "climate": "war"},
+	# مریخ
+	{"id": "red_walker", "kind": "biome", "a": ["red_dust", "lichen_field"], "b": 0, "reward": 15, "giver": "guide", "climate": "mars"},
+	{"id": "lichen_find", "kind": "biome", "a": ["lichen_field"], "b": 0, "reward": 20, "giver": "guide", "climate": "mars"},
+	{"id": "red_summit", "kind": "biome", "a": ["mountain"], "b": 18, "reward": 35, "giver": "smith", "climate": "mars"},
+	{"id": "red_base", "kind": "blocks_of", "a": "brick", "b": 40, "reward": 40, "giver": "elder", "climate": "mars"},
 ]
 
 ## «افسانه»: زنجیرهٔ اختیاری مقصدهای واقعی روی نقشهٔ هر جهان آماده (پروتکل ۳۶). هر مرحله باید به ترتیب انجام شود؛
@@ -155,6 +161,12 @@ const LEGENDS := {
 		{"dx": -75, "dz": -40, "reward": 40, "giver": "smith"},
 		{"dx": -45, "dz": 95, "reward": 55, "giver": "innkeeper"},
 		{"dx": 95, "dz": 75, "reward": 90, "giver": "elder", "bonus": ["gem", 1]},
+	],
+	"mars_colony": [
+		{"dx": -60, "dz": 55, "reward": 25, "giver": "guide"},
+		{"dx": 65, "dz": -75, "reward": 40, "giver": "smith"},
+		{"dx": -85, "dz": -70, "reward": 55, "giver": "farmer"},
+		{"dx": 85, "dz": 85, "reward": 90, "giver": "elder", "bonus": ["gem", 1]},
 	],
 	"war_front": [
 		{"dx": -65, "dz": -55, "reward": 25, "giver": "guide"},
