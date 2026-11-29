@@ -12,6 +12,7 @@ const PACKS := [
 	{"id": "castle", "premium": true, "items": ["castle_keep", "castle_wall", "castle_gate", "castle_tower"]},
 	{"id": "village", "premium": true, "items": ["village_house", "village_cottage", "village_well", "village_barn", "village_stall"]},
 	{"id": "town", "premium": true, "items": ["town_shop_row", "town_hall", "town_plaza", "town_watch_tower"]},
+	{"id": "modern", "premium": true, "items": ["modern_tower", "modern_shop", "modern_villa"]},
 ]
 
 
@@ -57,6 +58,9 @@ static func build(item: String) -> PackedInt32Array:
 		"town_hall": _hall(b)
 		"town_plaza": _plaza(b)
 		"town_watch_tower": _tower(b, 5, 14)
+		"modern_tower": _modern_tower(b)
+		"modern_shop": _modern_shop(b)
+		"modern_villa": _modern_villa(b)
 		_: return PackedInt32Array()
 	return b.data()
 
@@ -292,3 +296,57 @@ static func _plaza(b: _B) -> void:
 	for c in [Vector2i(0, 0), Vector2i(14, 0), Vector2i(0, 14), Vector2i(14, 14), Vector2i(7, 0), Vector2i(7, 14), Vector2i(0, 7), Vector2i(14, 7)]:
 		b.box(c.x, 1, c.y, c.x, 2, c.y, "fence")
 		b.put(c.x, 3, c.y, "lamp")
+
+
+# ---------------- شهر مدرن ----------------
+
+## برج مسکونی ۱۲ طبقه‌ای کوچک: بدنهٔ سنگی، نوارهای شیشه‌ای، سقف تخت با چراغ.
+static func _modern_tower(b: _B) -> void:
+	b.shell(0, 0, 0, 6, 11, 6, "stone")
+	for y in [2, 3, 6, 7, 10]:
+		for i in range(1, 6):
+			b.put(i, y, 0, "glass")
+			b.put(i, y, 6, "glass")
+			b.put(0, y, i, "glass")
+			b.put(6, y, i, "glass")
+	b.box(0, 12, 0, 6, 12, 6, "stone")
+	b.put(3, 0, 0, "door")
+	b.put(3, 1, 0, "door")
+	b.put(2, 1, 0, "lamp")
+	b.put(4, 1, 0, "lamp")
+	b.put(3, 13, 3, "lamp")
+
+
+## مغازهٔ ویترین‌دار: دیوار جلوی شیشه‌ای، در وسط، سقف تخت و ردیف چراغ تابلو.
+static func _modern_shop(b: _B) -> void:
+	b.shell(0, 0, 0, 10, 3, 6, "stone")
+	for x in range(1, 10):
+		b.put(x, 1, 0, "glass")
+		b.put(x, 2, 0, "glass")
+	b.put(5, 0, 0, "door")
+	b.put(5, 1, 0, "door")
+	b.put(5, 2, 0, "window")
+	for z in [2, 4]:
+		b.put(0, 2, z, "window")
+		b.put(10, 2, z, "window")
+	b.box(0, 4, 0, 10, 4, 6, "stone")
+	for x in [1, 3, 7, 9]:
+		b.put(x, 5, 0, "lamp")
+
+
+## ویلای مدرن: آجری با دیوار شیشه‌ای رو به باغ و بام تخت.
+static func _modern_villa(b: _B) -> void:
+	b.shell(0, 0, 0, 9, 3, 7, "brick")
+	for x in range(2, 8):
+		b.put(x, 1, 7, "glass")
+		b.put(x, 2, 7, "glass")
+	b.put(4, 0, 0, "door")
+	b.put(4, 1, 0, "door")
+	for x in [2, 7]:
+		b.put(x, 2, 0, "window")
+	for z in [2, 5]:
+		b.put(0, 2, z, "window")
+		b.put(9, 2, z, "window")
+	b.box(0, 4, 0, 9, 4, 7, "stone")
+	b.put(1, 5, 1, "lamp")
+	b.put(8, 5, 6, "lamp")

@@ -94,6 +94,7 @@ func _init() -> void:
 	test_alien_ships()
 	test_wardrobe_and_purchases()
 	test_vehicle_skins_and_shop()
+	test_world_slots_plus()
 	test_group_race()
 	test_boat()
 	test_god_tools()
@@ -2492,7 +2493,7 @@ func test_world_slots() -> void:
 	var c: Dictionary = WorldSlots.add_world(worlds, "Third", 333)
 	check(c["ok"] and c["id"] != b["id"], "ids stay unique after deleting a world")
 	check(not WorldSlots.remove_world(worlds, "nope"), "deleting an unknown world is a no-op")
-	while worlds.size() < WorldSlots.MAX_WORLDS:
+	while worlds.size() < WorldSlots.max_worlds():
 		WorldSlots.add_world(worlds, "w%d" % worlds.size(), 1)
 	check(WorldSlots.add_world(worlds, "overflow", 1)["error"] == "too_many_worlds", "world count is limited")
 	# فایل‌ها: پاک‌کردن یک جهان به جهان دیگر آسیب نمی‌زند
@@ -3088,7 +3089,7 @@ func test_rocket_build() -> void:
 	check(WorldSlots.resolve_voyage(worlds, "world:" + cur, cur)["error"] == "voyage_same", "own current world is refused")
 	check(WorldSlots.resolve_voyage(worlds, "world:w99", cur)["error"] == "bad_request", "unknown own world is refused")
 	var full: Array = []
-	for i in range(WorldSlots.MAX_WORLDS):
+	for i in range(WorldSlots.max_worlds()):
 		WorldSlots.add_world(full, "W%d" % i, i + 1)
 	check(WorldSlots.resolve_voyage(full, "planet:moon", str(full[0]["id"]))["error"] == "too_many_worlds", "a full world list refuses a new planet before paying")
 	var texts_ok := true
@@ -3556,6 +3557,26 @@ func test_vehicle_skins_and_shop() -> void:
 		Settings.set_value(k, [])
 
 
+func test_world_slots_plus() -> void:
+	print("-- more world slots (monetization step B)")
+	Settings.persist = false
+	Settings.set_value(Entitlements.FLAG_KEY, [])
+	check(WorldSlots.MAX_WORLDS == 12 and WorldSlots.PLUS_WORLDS == 24, "free cap is 12, plus cap is 24")
+	check(Entitlements.more_worlds_open() and WorldSlots.max_worlds() == 24, "extra slots are open while payments are off")
+	check(Purchases.has("slots_worlds") and not Purchases.owned("slots_worlds"), "extra slots are a product, not owned yet")
+	var good := func(_p) -> bool: return true
+	check(bool(Purchases.buy("slots_worlds", good, true)["ok"]) and Entitlements.flag_owned(Entitlements.MORE_WORLDS), "a confirmed payment grants more world slots")
+	check(WorldSlots.max_worlds() == 24, "owned slots keep the plus cap")
+	# فهرست طولانی‌تر از سقف: نگه داشته می‌شود، فقط جهان تازه رد می‌شود
+	var worlds: Array = []
+	for i in range(WorldSlots.PLUS_WORLDS):
+		WorldSlots.add_world(worlds, "S%d" % i, i + 1)
+	check(worlds.size() == 24 and WorldSlots.add_world(worlds, "one-more", 1)["error"] == "too_many_worlds", "the plus cap is enforced")
+	Settings.set_value(Entitlements.FLAG_KEY, [])
+	for k in ["slots_worlds", "slots_worlds_d", "pack_modern", "pack_modern_d"]:
+		check(Loc.FA.has(k) and Loc.EN.has(k), "text %s exists in fa and en" % k)
+
+
 func test_alien_ships() -> void:
 	print("-- alien ships and missile defense")
 	var Wild = load("res://scripts/server/wild.gd")
@@ -3729,6 +3750,7 @@ func test_world_rules() -> void:
 	var dry = CityState.new(31337)
 	var wet = CityState.new(31337)
 	for c in [dry, wet]:
+		c._god_rng.seed = 12345   # بدون Seed ثابت چیدمان جنگل هر بار فرق می‌کرد و آزمون گاهی رد می‌شد
 		c.provision_admin("maker", "secret-secret-1", FWConst.ROLE_CITY_ADMIN)
 		c.plant_grove("maker", land.x, land.y)
 		c.ignite("maker", float(c.god[c.god.keys()[0]]["x"]), float(c.god[c.god.keys()[0]]["z"]))
@@ -4738,7 +4760,7 @@ func test_story_book() -> void:
 
 func test_blueprint_packs() -> void:
 	print("[blueprint packs]")
-	check(Packs.ids() == ["castle", "village", "town"], "three packs: castle, village, town")
+	check(Packs.ids() == ["castle", "village", "town", "modern"], "four packs: castle, village, town, modern")
 	var seen := {}
 	var all_ok := true
 	var detail := ""
@@ -4769,7 +4791,7 @@ func test_blueprint_packs() -> void:
 		if lowest != 0:
 			all_ok = false
 			detail = "%s floats above the ground" % item
-		if (str(item).begins_with("castle_") and str(item) != "castle_wall") or str(item).begins_with("village_house") or str(item) == "village_cottage" or str(item) == "town_hall" or str(item) == "town_shop_row" or str(item) == "village_barn":
+		if (str(item).begins_with("castle_") and str(item) != "castle_wall") or str(item).begins_with("village_house") or str(item) == "village_cottage" or str(item) == "town_hall" or str(item) == "town_shop_row" or str(item) == "village_barn" or str(item).begins_with("modern_"):
 			if not types.has("door"):
 				all_ok = false
 				detail = "%s has no door" % item
@@ -4809,7 +4831,7 @@ func test_blueprint_packs() -> void:
 		set_b[str([r[j], r[j + 1], r[j + 2], r[j + 3], r[j + 4]])] = true
 		j += 5
 	check(base.size() == r.size() and set_a == set_b, "four rotations bring a design back to itself")
-	check(Entitlements.pack_unlocked("castle") and Entitlements.pack_unlocked("village") and Entitlements.pack_unlocked("town") and Entitlements.pack_unlocked("nope"), "packs are open while payments are disabled")
+	check(Entitlements.pack_unlocked("castle") and Entitlements.pack_unlocked("village") and Entitlements.pack_unlocked("town") and Entitlements.pack_unlocked("modern") and Entitlements.pack_unlocked("nope"), "packs are open while payments are disabled")
 	check(Packs.is_premium("castle") and not Packs.is_premium("nope"), "packs are marked as sellable content")
 
 

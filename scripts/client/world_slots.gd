@@ -10,9 +10,16 @@ const Voyage = preload("res://scripts/server/voyage.gd")
 
 const BASE_DIR := "user://worlds"
 const LEGACY_DIR := "user://offline_world"
-const MAX_WORLDS := 12
+const MAX_WORLDS := 12        # سقف رایگان؛ همیشه برای همه باز می‌ماند
+const PLUS_WORLDS := 24       # سقف با «اسلات جهان بیشتر» (docs/MONETIZATION.md B)
 const NAME_MIN := 1
 const NAME_MAX := 24
+
+
+## سقف جهان‌ها: رایگان ۱۲؛ با مجوز «اسلات جهان بیشتر» ۲۴ (تا درگاه پرداخت وصل نشده برای همه باز است).
+## جهان‌های بیشتر از سقف (مثلاً بعد از قفل شدن) پاک نمی‌شوند؛ فقط ساخت جهان تازه مسدود می‌شود.
+static func max_worlds() -> int:
+	return PLUS_WORLDS if Entitlements.more_worlds_open() else MAX_WORLDS
 
 
 static func clean_name(raw: String) -> String:
@@ -27,7 +34,7 @@ static func add_world(worlds: Array, raw_name: String, seed_value: int, creative
 	var n := clean_name(raw_name)
 	if n.length() < NAME_MIN:
 		return {"ok": false, "error": "bad_world_name"}
-	if worlds.size() >= MAX_WORLDS:
+	if worlds.size() >= max_worlds():
 		return {"ok": false, "error": "too_many_worlds"}
 	for w in worlds:
 		if str(w["name"]).to_lower() == n.to_lower():
@@ -58,7 +65,7 @@ static func voyage_target_error(worlds: Array, scenario: String) -> String:
 		return "locked_world"
 	if not find_scenario_world(worlds, scenario).is_empty():
 		return ""
-	if worlds.size() >= MAX_WORLDS:
+	if worlds.size() >= max_worlds():
 		return "too_many_worlds"
 	return ""
 
@@ -96,7 +103,7 @@ static func resolve_voyage(worlds: Array, dest: String, current_id: String) -> D
 			res["error"] = ""
 		elif here:
 			res["error"] = "voyage_same"
-		elif worlds.size() >= MAX_WORLDS:
+		elif worlds.size() >= max_worlds():
 			res["error"] = "too_many_worlds"
 		else:
 			res["error"] = ""

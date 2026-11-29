@@ -133,3 +133,13 @@ static func vpack_unlocked(id: String) -> bool:
 static func skin_unlocked(skin_id: String) -> bool:
 	var pk: String = VehicleSkins.pack_of(skin_id)
 	return pk == "" or vpack_unlocked(pk)
+
+
+# ---- اسلات‌های بیشتر (B) ----
+
+const MORE_WORLDS := "more_worlds"
+
+
+## ظرفیت جهان بیشتر: با خرید، یا تا درگاه پرداخت وصل نشده برای همه.
+static func more_worlds_open() -> bool:
+	return not PAYMENTS_ENABLED or flag_owned(MORE_WORLDS)

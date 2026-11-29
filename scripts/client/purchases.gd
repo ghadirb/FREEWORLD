@@ -39,6 +39,7 @@ static func products() -> Dictionary:
 		if Scenarios.is_premium(str(wid)):
 			out["world_" + str(wid)] = {"kind": "world", "ref": str(wid)}
 	out[AD_FREE] = {"kind": "flag", "ref": AD_FREE}
+	out["slots_worlds"] = {"kind": "flag", "ref": Entitlements.MORE_WORLDS}
 	return out
 
 
