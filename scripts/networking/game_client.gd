@@ -60,6 +60,7 @@ signal mine_node_changed(idx: int, alive: bool)
 
 var net: Node
 var creative: bool = false  # حالت خلاقانهٔ جهان (از سرور)
+var resource_speed: float = 1.0  # قانون جهان: سرعت بازتولید منابع (از سرور)
 var forest_growth: bool = false  # قانون جهان: رشد جنگل (از سرور)
 var rockets: Array = []   # موشک‌های قابل پرتاب [[x, z]] از سرور
 var cap_scale: int = 1  # مقیاس ظرفیت ساخت‌وساز جهان (از سرور)
@@ -945,6 +946,7 @@ func _apply_market(mk: Dictionary) -> void:
 func _apply_world(w: Dictionary) -> void:
 	creative = bool(w.get("creative", creative))
 	forest_growth = bool(w.get("forest_growth", forest_growth))
+	resource_speed = float(w.get("resource_speed", resource_speed))
 	cap_scale = int(w.get("cap_scale", cap_scale))
 	var rk: Variant = w.get("rockets", null)
 	if rk is Array:

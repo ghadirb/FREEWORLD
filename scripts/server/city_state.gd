@@ -65,6 +65,7 @@ var weather: String = "clear"
 var disaster: Dictionary = {"kind": "", "t": 0.0}   # حادثهٔ جاری؛ موقت و ذخیره‌نشده
 var disaster_cooldown: float = 0.0
 var cap_scale: int = 1                        # مقیاس ظرفیت ساخت‌وساز این جهان (×۱ تا ×۸؛ ذخیره می‌شود)
+var resource_speed: float = 1.0               # قانون جهان: ضریب سرعت بازتولید منابع (ذخیره می‌شود)
 var forest_growth: bool = false              # قانون جهان: درخت‌ها خودبه‌خود تکثیر می‌شوند (ذخیره می‌شود)
 var fire: Dictionary = {}                    # شناسهٔ درخت در حال سوختن -> ثانیهٔ باقی‌مانده؛ موقت و ذخیره‌نشده
 var nfire: Dictionary = {}                   # درخت‌های طبیعیِ در حال سوختن: "rx,rz" -> ثانیهٔ باقی‌مانده (موقت)
@@ -706,6 +707,11 @@ func set_world(actor: String, key: String, value: Variant) -> Dictionary:
 			weather = str(value)
 		"forest_growth":
 			forest_growth = bool(value)
+		"resource_speed":
+			var rs := float(value)
+			if not FWConst.RESOURCE_SPEEDS.has(rs):
+				return {"ok": false, "error": "bad_request"}
+			resource_speed = rs
 		"cap_scale":
 			if not FWConst.CAP_SCALES.has(int(value)):
 				return {"ok": false, "error": "bad_request"}
@@ -758,7 +764,7 @@ func disaster_public() -> Dictionary:
 
 
 func world_public() -> Dictionary:
-	return {"time_speed": time_speed, "weather": weather, "creative": creative, "forest_growth": forest_growth, "cap_scale": cap_scale, "rockets": rockets}
+	return {"time_speed": time_speed, "weather": weather, "creative": creative, "forest_growth": forest_growth, "resource_speed": resource_speed, "cap_scale": cap_scale, "rockets": rockets}
 
 
 func set_role(actor: String, target: String, role: String) -> Dictionary:
@@ -1633,7 +1639,7 @@ func nfire_flat() -> PackedInt32Array:
 func growth_step(dt: float) -> bool:
 	if not forest_growth:
 		return false
-	_grow_acc += dt
+	_grow_acc += dt * resource_speed
 	if _grow_acc < FWConst.GROW_INTERVAL:
 		return false
 	_grow_acc = 0.0
@@ -2763,12 +2769,12 @@ func _tick_resources(delta: float) -> void:
 		if float(offers[oid]["ttl"]) <= 0.0:
 			offers.erase(oid)
 	for key in depleted.keys():
-		depleted[key] = float(depleted[key]) - delta
+		depleted[key] = float(depleted[key]) - delta * resource_speed
 		if float(depleted[key]) <= 0.0:
 			depleted.erase(key)
 			respawned.append(key)
 	for mkey in mine_depleted.keys():
-		mine_depleted[mkey] = float(mine_depleted[mkey]) - delta
+		mine_depleted[mkey] = float(mine_depleted[mkey]) - delta * resource_speed
 		if float(mine_depleted[mkey]) <= 0.0:
 			mine_depleted.erase(mkey)
 			var mk := str(mkey)
@@ -2955,6 +2961,7 @@ func to_dict() -> Dictionary:
 		"scenario_applied": scenario_applied,
 		"weather": weather,
 		"forest_growth": forest_growth,
+		"resource_speed": resource_speed,
 		"cap_scale": cap_scale,
 		"bread_price": bread_price,
 		"market": market,
@@ -3174,6 +3181,8 @@ static func from_dict(d: Dictionary):
 	var wt := str(d.get("weather", "clear"))
 	cs.weather = wt if FWConst.WEATHERS.has(wt) else "clear"
 	cs.forest_growth = bool(d.get("forest_growth", false))
+	var rsv := float(d.get("resource_speed", 1.0))
+	cs.resource_speed = rsv if FWConst.RESOURCE_SPEEDS.has(rsv) else 1.0
 	cs.cap_scale = int(d.get("cap_scale", 1)) if FWConst.CAP_SCALES.has(int(d.get("cap_scale", 1))) else 1
 	cs.next_building_id = int(d["next_building_id"])
 	for name in d["accounts"]:

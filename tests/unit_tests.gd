@@ -3823,6 +3823,25 @@ func test_world_rules() -> void:
 	var back = CityState.from_dict(JSON.parse_string(JSON.stringify(gz.to_dict())))
 	check(back != null and back.forest_growth and back.god.size() == gz.god.size(), "law and trees survive save and load")
 	check(not CityState.from_dict(JSON.parse_string(JSON.stringify(cs.to_dict()))).forest_growth, "law defaults to off")
+	# قانون سرعت بازتولید منابع
+	var rs = CityState.new(4242)
+	rs.provision_admin("maker", "secret-secret-1", FWConst.ROLE_CITY_ADMIN)
+	_login(rs, "mortal")
+	check(rs.resource_speed == 1.0 and float(rs.world_public()["resource_speed"]) == 1.0, "resource speed defaults to x1")
+	check(rs.set_world("mortal", "resource_speed", 4.0)["error"] == "forbidden", "players cannot change resource speed")
+	check(rs.set_world("maker", "resource_speed", 3.0)["error"] == "bad_request", "unknown resource speed is rejected")
+	rs.depleted["1,1"] = 100.0
+	rs.mine_depleted["m:0"] = 100.0
+	rs._tick_resources(10.0)
+	check(is_equal_approx(float(rs.depleted["1,1"]), 90.0), "x1 counts down normally")
+	check(rs.set_world("maker", "resource_speed", 4.0)["ok"] and rs.resource_speed == 4.0, "admin sets resource speed x4")
+	rs._tick_resources(10.0)
+	check(is_equal_approx(float(rs.depleted["1,1"]), 50.0) and is_equal_approx(float(rs.mine_depleted["m:0"]), 50.0), "x4 regrows resources four times faster")
+	check(rs.set_world("maker", "resource_speed", 0.25)["ok"], "admin sets resource speed x0.25")
+	rs._tick_resources(40.0)
+	check(is_equal_approx(float(rs.depleted["1,1"]), 40.0), "x0.25 regrows resources four times slower")
+	var rsb = CityState.from_dict(JSON.parse_string(JSON.stringify(rs.to_dict())))
+	check(rsb != null and rsb.resource_speed == 0.25, "resource speed survives save and load")
 
 
 func test_day_night_and_creative_switch() -> void:

@@ -2792,6 +2792,15 @@ func _build_admin_panel() -> void:
 	_forest_btn.pressed.connect(func(): client.set_world("forest_growth", not client.forest_growth))
 	v.add_child(_forest_btn)
 	client.world_changed.connect(func(): _forest_btn.button_pressed = client.forest_growth)
+	v.add_child(_label(Loc.t("law_resource_speed"), 22, Color("c8f08a")))
+	var rsrow := HBoxContainer.new()
+	rsrow.add_theme_constant_override("separation", 8)
+	v.add_child(rsrow)
+	for rsp in FWConst.RESOURCE_SPEEDS:
+		var rb := UiTheme.button("×" + Loc.digits(str(rsp)), Vector2(0, 56))
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rb.pressed.connect(func(): client.set_world("resource_speed", rsp))
+		rsrow.add_child(rb)
 	v.add_child(_label(Loc.t("law_cap_scale"), 22, Color("c8f08a")))
 	var caprow := HBoxContainer.new()
 	caprow.add_theme_constant_override("separation", 8)
