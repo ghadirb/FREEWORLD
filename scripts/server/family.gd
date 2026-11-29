@@ -244,7 +244,7 @@ static func _maybe_birth(cs, spouse: Dictionary, player: String, day: int) -> vo
 	var home: int = int(spouse.get("home_b", -1))
 	if not cs.buildings.has(home) or str(cs.buildings[home]["owner"]) != player:
 		return
-	if _children_of(cs, player) >= FWConst.FAMILY_CHILD_MAX or cs.npcs.size() >= FWConst.NPC_MAX:
+	if _children_of(cs, player) >= FWConst.FAMILY_CHILD_MAX or Residents.count_capped(cs) >= FWConst.NPC_MAX:
 		return
 	var next_id := 1
 	for n in cs.npcs:
