@@ -21,6 +21,8 @@ const Scenarios = preload("res://scripts/shared/scenarios.gd")
 const RocketBuildT = preload("res://scripts/server/rocket_build.gd")
 const ScenarioApply = preload("res://scripts/server/scenario_apply.gd")
 const Entitlements = preload("res://scripts/client/entitlements.gd")
+const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
+const Purchases = preload("res://scripts/client/purchases.gd")
 const Loc = preload("res://scripts/client/loc.gd")
 const Gravity = preload("res://scripts/shared/gravity.gd")
 const Story = preload("res://scripts/shared/story.gd")
@@ -88,6 +90,7 @@ func _init() -> void:
 	test_fire_escape()
 	test_family_guard()
 	test_alien_ships()
+	test_wardrobe_and_purchases()
 	test_group_race()
 	test_boat()
 	test_god_tools()
@@ -3392,6 +3395,80 @@ func test_civilization() -> void:
 	var d2: Dictionary = cs.to_dict()
 	check(d2.has("civ") and d2["civ"]["items"].size() == 1, "civ is part of the city save")
 	check(FWConst.PROTOCOL_VERSION >= 45, "protocol bumped for the civilization message")
+
+
+func test_wardrobe_and_purchases() -> void:
+	print("-- wardrobe and purchases (monetization step A)")
+	Settings.persist = false
+	for k in [Entitlements.KEY, Entitlements.PACK_KEY, Entitlements.STYLE_KEY, Entitlements.FLAG_KEY]:
+		Settings.set_value(k, [])
+	# فهرست قلم‌ها
+	var seen: Dictionary = {}
+	var ok_catalog := true
+	for it in Cosmetics.ITEMS:
+		var id: String = str(it["id"])
+		ok_catalog = ok_catalog and not seen.has(id) and Cosmetics.SLOTS.has(str(it["slot"]))
+		ok_catalog = ok_catalog and (str(it.get("pack", "")) == "" or Cosmetics.PACKS.has(str(it["pack"])))
+		seen[id] = true
+	check(ok_catalog, "cosmetic ids are unique, slots and packs are valid")
+	var all_free_default := true
+	var d: Dictionary = Cosmetics.default_look()
+	for slot in Cosmetics.SLOTS:
+		all_free_default = all_free_default and not Cosmetics.is_premium(str(d[slot])) and Cosmetics.has(str(d[slot]))
+	check(all_free_default, "the default look is free")
+	var every_pack_has_items := true
+	for pk in Cosmetics.PACKS:
+		every_pack_has_items = every_pack_has_items and Cosmetics.items_in_pack(str(pk)).size() >= 3
+	check(every_pack_has_items, "every style pack has items")
+	# ایمن‌سازی ظاهر ذخیره‌شده
+	var dirty: Dictionary = Cosmetics.sanitize({"shirt": "hat_crown", "hat": "nope", "cape": "cape_blue", "extra": 1})
+	check(dirty["shirt"] == Cosmetics.AUTO and dirty["hat"] == "hat_none" and dirty["cape"] == "cape_blue" and not dirty.has("extra"), "bad or misplaced items fall back to the default")
+	check(Cosmetics.sanitize(null) == Cosmetics.default_look() and Cosmetics.sanitize("x") == Cosmetics.default_look(), "non-dictionary look is the default")
+	# رنگ پیراهن
+	check(Cosmetics.shirt_color(Cosmetics.default_look(), Color.RED) == Color.RED, "automatic shirt keeps the name color")
+	check(Cosmetics.shirt_color({"shirt": "shirt_gold"}, Color.RED) == Color("e8c24a"), "a chosen shirt overrides the name color")
+	# پوشیدن
+	var open_all := func(_i) -> bool: return true
+	var only_free := func(i) -> bool: return not Cosmetics.is_premium(str(i))
+	var e1: Dictionary = Cosmetics.equip(Cosmetics.default_look(), "hat_cap", only_free)
+	check(bool(e1["ok"]) and e1["look"]["hat"] == "hat_cap" and e1["look"]["cape"] == "cape_none", "equipping changes only its own slot")
+	check(str(Cosmetics.equip(Cosmetics.default_look(), "hat_crown", only_free)["error"]) == "locked_item", "a locked item cannot be worn")
+	check(str(Cosmetics.equip(Cosmetics.default_look(), "nope", open_all)["error"]) == "bad_item", "an unknown item cannot be worn")
+	check(bool(Cosmetics.equip(Cosmetics.default_look(), "hat_crown", open_all)["ok"]), "an unlocked premium item can be worn")
+	# قفل‌بازی (درگاه خاموش: همه باز؛ مجوز واقعی جدا نگه‌داری می‌شود)
+	check(not Entitlements.PAYMENTS_ENABLED and Entitlements.item_unlocked("hat_crown") and Entitlements.style_unlocked("royal"), "styles are open until payments are connected")
+	check(not Entitlements.style_owned("royal") and not Entitlements.flag_owned("ads_free"), "nothing is owned yet")
+	# محصول‌ها
+	var pr: Dictionary = Purchases.products()
+	check(pr.has("style_royal") and pr.has("style_wizard") and pr.has("style_neon") and pr.has("ads_free") and pr.has("pack_castle") and pr.has("pack_village") and pr.has("pack_town"), "products cover the style packs, blueprint packs and the ads-free flag")
+	var world_products := 0
+	for pid in pr:
+		if str(pr[pid]["kind"]) == "world":
+			world_products += 1
+	check(world_products >= 1, "premium scenario worlds are products too")
+	check(not Purchases.has("nope") and not Purchases.owned("nope") and not Purchases.grant("nope"), "an unknown product is never granted")
+	# خرید با درگاه
+	var good := func(_p) -> bool: return true
+	var bad := func(_p) -> bool: return false
+	check(str(Purchases.buy("style_royal", good)["error"]) == "payments_off", "no purchase while payments are off")
+	check(str(Purchases.buy("nope", good, true)["error"]) == "bad_product", "unknown product")
+	check(str(Purchases.buy("style_royal", Callable(), true)["error"]) == "no_gateway", "no store connected")
+	check(str(Purchases.buy("style_royal", bad, true)["error"]) == "payment_failed" and not Entitlements.style_owned("royal"), "a failed payment grants nothing")
+	check(bool(Purchases.buy("style_royal", good, true)["ok"]) and Entitlements.style_owned("royal") and Purchases.owned("style_royal"), "a confirmed payment grants the style pack")
+	check(str(Purchases.buy("style_royal", good, true)["error"]) == "already_owned", "no double purchase")
+	check(not Entitlements.style_owned("wizard"), "other packs stay locked")
+	check(bool(Purchases.buy("ads_free", good, true)["ok"]) and Entitlements.flag_owned("ads_free"), "the ads-free flag can be bought")
+	# بازیابی خرید
+	check(Purchases.restore(["style_wizard", "nope", "pack_castle", "style_wizard"]) == 3 and Entitlements.style_owned("wizard") and Entitlements.pack_owned("castle"), "restoring purchases grants known products only")
+	# متن‌ها
+	var texts_ok := true
+	for id in Cosmetics.ids():
+		texts_ok = texts_ok and Loc.FA.has("cos_" + id) and Loc.EN.has("cos_" + id)
+	for sl in Cosmetics.SLOTS:
+		texts_ok = texts_ok and Loc.FA.has("cos_slot_" + sl) and Loc.EN.has("cos_slot_" + sl)
+	check(texts_ok, "every wardrobe item and slot has fa and en text")
+	for k in [Entitlements.KEY, Entitlements.PACK_KEY, Entitlements.STYLE_KEY, Entitlements.FLAG_KEY]:
+		Settings.set_value(k, [])
 
 
 func test_alien_ships() -> void:

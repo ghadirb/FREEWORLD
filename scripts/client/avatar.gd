@@ -2,6 +2,7 @@ extends Node3D
 ## شخصیت بازیکن یا NPC با برچسب نام. حرکت نرم به سمت target.
 
 const MeshBuilder = preload("res://scripts/client/mesh_builder.gd")
+const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
 
 static var _font: Font = null
 
@@ -24,7 +25,12 @@ static func font() -> Font:
 	return _font
 
 
-func setup(display_name: String, shirt: Color, is_npc: bool) -> void:
+## ظاهر کمد لباس (فقط شخصیت بازیکن؛ NPC بدون کمد). base_shirt = رنگ پیش‌فرض از نام برای حالت «خودکار».
+var _base_shirt: Color = Color.WHITE
+var _is_npc: bool = false
+
+
+func _body_mesh(shirt: Color, is_npc: bool, look: Dictionary) -> Mesh:
 	var mb := MeshBuilder.new()
 	var skin := Color("e0b48a") if not is_npc else Color("d9a87c")
 	mb.add_box(Vector3(-0.14, 0.4, 0), Vector3(0.22, 0.8, 0.24), Color("3d4a66"))
@@ -34,8 +40,17 @@ func setup(display_name: String, shirt: Color, is_npc: bool) -> void:
 	mb.add_box(Vector3(0.4, 1.1, 0), Vector3(0.14, 0.62, 0.2), shirt.darkened(0.15))
 	mb.add_box(Vector3(0, 1.67, 0), Vector3(0.38, 0.38, 0.38), skin)
 	mb.add_box(Vector3(0, 1.87, -0.02), Vector3(0.42, 0.14, 0.42), Color("3b2a1e"))
+	if not is_npc:
+		Cosmetics.add_parts(mb, look)
+	return mb.build()
+
+
+func setup(display_name: String, shirt: Color, is_npc: bool, look: Dictionary = {}) -> void:
+	_base_shirt = shirt
+	_is_npc = is_npc
+	var l: Dictionary = Cosmetics.sanitize(look)
 	body = MeshInstance3D.new()
-	body.mesh = mb.build()
+	body.mesh = _body_mesh(Cosmetics.shirt_color(l, shirt) if not is_npc else shirt, is_npc, l)
 	body.material_override = MeshBuilder.material()
 	add_child(body)
 	label = Label3D.new()
@@ -47,7 +62,7 @@ func setup(display_name: String, shirt: Color, is_npc: bool) -> void:
 	label.language = "fa" if _has_arabic(display_name) else ""
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0, 2.55 if is_npc else 2.3, 0)
+	label.position = Vector3(0, 2.55 if is_npc else _label_height(l), 0)
 	label.no_depth_test = true
 	label.modulate = Color("ffffff") if not is_npc else Color("bfe3ff")
 	add_child(label)
@@ -64,6 +79,21 @@ func setup(display_name: String, shirt: Color, is_npc: bool) -> void:
 		sub_label.no_depth_test = true
 		sub_label.modulate = Color("e8e8e8")
 		add_child(sub_label)
+
+
+## نام بالای سر؛ کلاه بلند (جادوگر) کمی بالاتر.
+static func _label_height(l: Dictionary) -> float:
+	return 2.95 if str(l.get("hat", "")) == "hat_wizard" else 2.3
+
+
+## تغییر ظاهر در بازی (کمد لباس): فقط بدنه بازسازی می‌شود.
+func apply_look(look: Dictionary) -> void:
+	if body == null or _is_npc:
+		return
+	var l: Dictionary = Cosmetics.sanitize(look)
+	body.mesh = _body_mesh(Cosmetics.shirt_color(l, _base_shirt), false, l)
+	if label != null:
+		label.position.y = _label_height(l)
 
 
 static func _has_arabic(t: String) -> bool:

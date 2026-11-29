@@ -3,6 +3,7 @@ extends CanvasLayer
 
 const Story = preload("res://scripts/shared/story.gd")
 const Entitlements = preload("res://scripts/client/entitlements.gd")
+const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
 const Packs = preload("res://scripts/shared/blueprint_packs.gd")
 const FWConst = preload("res://scripts/core/const.gd")
 const Arenas = preload("res://scripts/server/arenas.gd")
@@ -59,6 +60,8 @@ var _space_btn: Button
 var _admin_target: LineEdit
 var _admin_log: RichTextLabel
 var _menu_panel: PanelContainer
+var _wardrobe_panel: PanelContainer
+var _wardrobe_rows: VBoxContainer
 var _tools_btn: Button
 var _view_btn: Button
 var _inv_btn: Button
@@ -242,8 +245,9 @@ func setup(game_client, game_view) -> void:
 	_build_chat()
 	_build_admin_panel()
 	_build_space_panel()
+	_build_wardrobe_panel()
 	_build_menu_panel()
-	for dp in [_palette, _tools_panel, _inv_panel, _offer_panel, _npc_panel, _furn_panel, _bp_panel, _book_panel, _sp_panel, _arena_panel, _god_panel, _civ_panel, _ai_panel, _aw_panel, _mg_panel, _race_panel, _admin_panel, _space_panel, _menu_panel]:
+	for dp in [_palette, _tools_panel, _inv_panel, _offer_panel, _npc_panel, _furn_panel, _bp_panel, _book_panel, _sp_panel, _arena_panel, _god_panel, _civ_panel, _ai_panel, _aw_panel, _mg_panel, _race_panel, _admin_panel, _space_panel, _wardrobe_panel, _menu_panel]:
 		_dock(dp)
 	view.is_over_ui = Callable(self, "is_over_ui")
 	view.building_tapped.connect(_on_building_tapped)
@@ -2906,6 +2910,70 @@ func _request_rocket_build() -> void:
 	client.request_rocket_build(int(floor(view.my_pos.x + fwd.x)), int(floor(view.my_pos.z + fwd.y)))
 
 
+## کمد لباس (فقط ظاهر؛ docs/MONETIZATION.md): هر جایگاه یک ردیف دکمه؛ ✓ = پوشیده، ✨ = قلم ویژه (بستهٔ استایل)، 🔒 = هنوز خریداری نشده.
+func _build_wardrobe_panel() -> void:
+	_wardrobe_panel = _panel(0.5, 0.5)
+	_wardrobe_panel.visible = false
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	v.custom_minimum_size = Vector2(540, 0)
+	_wardrobe_panel.add_child(v)
+	v.add_child(_label(Loc.t("wardrobe"), 28, Color("ffd24a")))
+	var hint := _label(Loc.t("wardrobe_hint"), 16, Color("d6e4ff"))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(520, 0)
+	v.add_child(hint)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 300)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	_wardrobe_rows = VBoxContainer.new()
+	_wardrobe_rows.add_theme_constant_override("separation", 6)
+	_wardrobe_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(_wardrobe_rows)
+	var close := UiTheme.button(Loc.t("back"), Vector2(0, 56))
+	close.pressed.connect(func(): _wardrobe_panel.visible = false)
+	v.add_child(close)
+	_fill_wardrobe()
+
+
+func _fill_wardrobe() -> void:
+	for c in _wardrobe_rows.get_children():
+		c.queue_free()
+	var look: Dictionary = Cosmetics.sanitize(Settings.get_value("look", {}))
+	for slot in Cosmetics.SLOTS:
+		_wardrobe_rows.add_child(_label(Loc.t("cos_slot_" + str(slot)), 21, Color("c8f08a")))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 6)
+		grid.add_theme_constant_override("v_separation", 6)
+		_wardrobe_rows.add_child(grid)
+		for it in Cosmetics.items_in_slot(str(slot)):
+			var id := str(it["id"])
+			var open: bool = Entitlements.item_unlocked(id)
+			var mark := "✓ " if str(look[slot]) == id else ""
+			var tag := "🔒 " if not open else ("✨ " if Cosmetics.is_premium(id) else "")
+			var b := UiTheme.button(mark + tag + Loc.t(Cosmetics.label_key(id)), Vector2(0, 52))
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.add_theme_font_size_override("font_size", 18)
+			b.disabled = not open
+			b.pressed.connect(func(): _equip_cosmetic(id))
+			grid.add_child(b)
+
+
+func _equip_cosmetic(id: String) -> void:
+	var unlocked := func(i) -> bool: return Entitlements.item_unlocked(str(i))
+	var res: Dictionary = Cosmetics.equip(Settings.get_value("look", {}), id, unlocked)
+	if not bool(res["ok"]):
+		Sfx.play(self, "error")
+		toast(Loc.err(str(res["error"])), Color("ff9a8a"))
+		return
+	Settings.set_value("look", res["look"])
+	view.my_avatar.apply_look(res["look"])
+	Sfx.play(self, "click")
+	_fill_wardrobe()
+
+
 func _build_menu_panel() -> void:
 	_menu_panel = _panel(0.5, 0.5)
 	_menu_panel.visible = false
@@ -2932,6 +3000,13 @@ func _build_menu_panel() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): quality_changed.emit(i))
 		q.add_child(b)
+	var wd := UiTheme.button(Loc.t("btn_wardrobe"), Vector2(0, 60))
+	wd.pressed.connect(func():
+		Sfx.play(self, "click")
+		_menu_panel.visible = false
+		_fill_wardrobe()
+		_wardrobe_panel.visible = true)
+	v.add_child(wd)
 	var snd := UiTheme.button("♪", Vector2(0, 56))
 	snd.pressed.connect(func(): Sfx.enabled = not Sfx.enabled)
 	v.add_child(snd)

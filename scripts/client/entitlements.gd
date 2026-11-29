@@ -6,10 +6,13 @@ extends RefCounted
 const Settings = preload("res://scripts/client/settings.gd")
 const Scenarios = preload("res://scripts/shared/scenarios.gd")
 const Packs = preload("res://scripts/shared/blueprint_packs.gd")
+const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
 
 const PAYMENTS_ENABLED := false
 const KEY := "unlocked_worlds"
 const PACK_KEY := "unlocked_packs"
+const STYLE_KEY := "unlocked_styles"
+const FLAG_KEY := "purchase_flags"
 
 
 static func is_unlocked(id: String) -> bool:
@@ -50,3 +53,56 @@ static func unlock_pack(id: String) -> void:
 		arr.append(id)
 		Settings.set_value(PACK_KEY, arr)
 
+
+# ---- «دارد/ندارد» واقعی (بدون در نظر گرفتن PAYMENTS_ENABLED): برای فروشگاه، بازیابی خرید و آزمون ----
+
+static func _list(key: String) -> Array:
+	var v = Settings.get_value(key, [])
+	return (v as Array).duplicate() if typeof(v) == TYPE_ARRAY else []
+
+
+static func _add(key: String, id: String) -> void:
+	var arr: Array = _list(key)
+	if not arr.has(id):
+		arr.append(id)
+		Settings.set_value(key, arr)
+
+
+static func world_owned(id: String) -> bool:
+	return _list(KEY).has(id)
+
+
+static func pack_owned(id: String) -> bool:
+	return _list(PACK_KEY).has(id)
+
+
+static func style_owned(id: String) -> bool:
+	return _list(STYLE_KEY).has(id)
+
+
+static func flag_owned(id: String) -> bool:
+	return _list(FLAG_KEY).has(id)
+
+
+## فقط پس از تأیید خرید در درگاه صدا زده شود.
+static func unlock_style(id: String) -> void:
+	if Cosmetics.PACKS.has(id):
+		_add(STYLE_KEY, id)
+
+
+static func set_flag(id: String) -> void:
+	if id != "":
+		_add(FLAG_KEY, id)
+
+
+## بستهٔ استایل (royal/wizard/neon): تا درگاه پرداخت وصل نشده همه باز است (مثل جهان‌ها و بستهٔ طرح‌ها).
+static func style_unlocked(id: String) -> bool:
+	if not Cosmetics.PACKS.has(id) or not PAYMENTS_ENABLED:
+		return true
+	return style_owned(id)
+
+
+## قلم کمد لباس: رایگان‌ها همیشه باز؛ قلم‌های بسته‌دار با باز بودن بستهٔ استایلشان.
+static func item_unlocked(item_id: String) -> bool:
+	var pk: String = Cosmetics.pack_of(item_id)
+	return pk == "" or style_unlocked(pk)
