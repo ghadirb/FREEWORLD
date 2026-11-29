@@ -3,6 +3,7 @@ extends RefCounted
 ## منطق خالص (روی Array) تا بدون UI قابل آزمایش باشد؛ ذخیره‌ی فهرست در Settings انجام می‌شود.
 
 const Settings = preload("res://scripts/client/settings.gd")
+const FWConst = preload("res://scripts/core/const.gd")
 const Scenarios = preload("res://scripts/shared/scenarios.gd")
 const Entitlements = preload("res://scripts/client/entitlements.gd")
 
@@ -21,7 +22,7 @@ static func clean_name(raw: String) -> String:
 
 
 ## جهان جدید به فهرست اضافه می‌شود. خروجی: {ok, id} یا {ok:false, error}.
-static func add_world(worlds: Array, raw_name: String, seed_value: int, creative: bool = false, scenario: String = "") -> Dictionary:
+static func add_world(worlds: Array, raw_name: String, seed_value: int, creative: bool = false, scenario: String = "", planet: String = "") -> Dictionary:
 	var n := clean_name(raw_name)
 	if n.length() < NAME_MIN:
 		return {"ok": false, "error": "bad_world_name"}
@@ -42,6 +43,8 @@ static func add_world(worlds: Array, raw_name: String, seed_value: int, creative
 	var w := {"id": id, "name": n, "seed": seed_value, "creative": creative}
 	if scenario != "":
 		w["scenario"] = scenario
+	elif planet != "" and planet != "temperate" and FWConst.CLIMATES.has(planet):
+		w["planet"] = planet   # سیارهٔ ساختنی: اقلیم دلخواه برای جهان بدون سناریو
 	worlds.append(w)
 	return {"ok": true, "id": id}
 

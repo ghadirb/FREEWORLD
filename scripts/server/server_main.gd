@@ -38,6 +38,10 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 					i += 1
 			"--creative":
 				cfg["creative"] = true
+			"--planet":
+				if has_val:
+					cfg["planet"] = args[i + 1]
+					i += 1
 			"--scenario":
 				if has_val:
 					cfg["scenario"] = args[i + 1]
@@ -75,7 +79,7 @@ static func launch(parent: Node, cfg: Dictionary) -> Node:
 	parent.get_tree().root.add_child(server)
 	server.net = net
 	net.server = server
-	var err: int = server.start(int(cfg["port"]), int(cfg["seed"]), str(cfg["data_dir"]), cfg["admins"], str(cfg.get("tls_dir", "")), bool(cfg.get("creative", false)), bool(cfg.get("creative_force", false)), str(cfg.get("scenario", "")))
+	var err: int = server.start(int(cfg["port"]), int(cfg["seed"]), str(cfg["data_dir"]), cfg["admins"], str(cfg.get("tls_dir", "")), bool(cfg.get("creative", false)), bool(cfg.get("creative_force", false)), str(cfg.get("scenario", "")), str(cfg.get("planet", "")))
 	if err != OK:
 		push_error("server failed to start: error %d" % err)
 		return null

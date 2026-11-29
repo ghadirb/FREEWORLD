@@ -4001,6 +4001,36 @@ func test_climates() -> void:
 	var mr_ratio: float = Gravity.max_height("mars") / Gravity.max_height("temperate")
 	check(mr_ratio > 2.4 and mr_ratio < 2.8 and Gravity.server_cap("mars") > Gravity.max_height("mars") and Gravity.max_height("mars") < Gravity.max_height("moon"), "a mars hop is about 2.6 times higher and stays server-safe")
 	check(FWConst.VOYAGE_DESTS.get("mars", "") == "mars_colony" and FWConst.VOYAGE_ORDER.has("mars") and MarsVoyage.scenario_of("mars") == "mars_colony", "the rocket can fly to mars")
+	# --- سیارهٔ ساختنی: اقلیم دلخواه برای جهان بدون سناریو ---
+	var pl_worlds: Array = []
+	var pl_r: Dictionary = WorldSlots.add_world(pl_worlds, "Red", 5, false, "", "mars")
+	check(pl_r["ok"] and str(pl_worlds[0].get("planet", "")) == "mars", "a new world can pick the mars planet")
+	WorldSlots.add_world(pl_worlds, "Home", 6, false, "", "temperate")
+	WorldSlots.add_world(pl_worlds, "Bad", 7, false, "", "jupiter")
+	check(not pl_worlds[1].has("planet") and not pl_worlds[2].has("planet"), "Earth and unknown planets store nothing")
+	var pl_cs = CityState.new(5)
+	pl_cs.set_planet("mars")
+	check(pl_cs.world.climate == "mars" and pl_cs.planet == "mars", "set_planet changes the climate")
+	var pl_back = CityState.from_dict(JSON.parse_string(JSON.stringify(pl_cs.to_dict())))
+	check(pl_back != null and pl_back.world.climate == "mars" and pl_back.planet == "mars", "the chosen planet survives save and load")
+	pl_cs.set_planet("jupiter")
+	check(pl_cs.world.climate == "temperate" and pl_cs.planet == "", "an unknown planet falls back to Earth")
+	var pl_old = CityState.from_dict(JSON.parse_string(JSON.stringify(CityState.new(5).to_dict())))
+	check(pl_old.world.climate == "temperate", "old saves without a planet stay on Earth")
+	var pl_sc = CityState.new(733)
+	ScenarioApply.apply(pl_sc, "mars_colony")
+	var pl_sc_back = CityState.from_dict(JSON.parse_string(JSON.stringify(pl_sc.to_dict())))
+	check(pl_sc_back.world.climate == "mars" and pl_sc_back.planet == "", "a ready-made world keeps its own climate, not a planet pick")
+	var pl_loc_ok := true
+	for lang in ["fa", "en"]:
+		Loc.lang = lang
+		for c in FWConst.CLIMATES:
+			if Loc.t(FWConst.planet_key(str(c))) == FWConst.planet_key(str(c)):
+				pl_loc_ok = false
+		if Loc.t("world_planet") == "world_planet":
+			pl_loc_ok = false
+	Loc.lang = "fa"
+	check(pl_loc_ok, "every planet has Persian and English names")
 	var win2 = WG.new(297)
 	win2.climate = "winter"
 	var same := true

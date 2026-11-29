@@ -66,7 +66,7 @@ var _cert_sock := PacketPeerUDP.new()  # پاسخ به درخواست گواهی
 
 
 ## مقدار برگشتی: OK یا کد خطا.
-func start(port: int, seed_value: int, data_dir: String, admins: Array, tls_dir: String = "", creative: bool = false, force_creative: bool = false, scenario: String = "") -> int:
+func start(port: int, seed_value: int, data_dir: String, admins: Array, tls_dir: String = "", creative: bool = false, force_creative: bool = false, scenario: String = "", planet: String = "") -> int:
 	_name_re.compile(NAME_PATTERN)
 	save_path = data_dir.path_join("city_1.json")
 	var loaded: Dictionary = Persistence.load_json(save_path)
@@ -76,6 +76,9 @@ func start(port: int, seed_value: int, data_dir: String, admins: Array, tls_dir:
 	if loaded.is_empty():
 		cs = CityState.new(seed_value)
 		cs.creative = creative
+		if scenario == "" and planet != "":
+			cs.set_planet(planet)
+			print("[server] planet %s" % cs.planet)
 		if scenario != "":
 			var n: int = ScenarioApply.apply(cs, scenario)
 			print("[server] scenario %s: %d blocks" % [scenario, n])

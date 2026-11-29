@@ -136,6 +136,15 @@ func _init(s: int = 12345, id: String = "city_1") -> void:
 	nav = NpcNav.new(self)
 
 
+## سیارهٔ ساختنی: اقلیم دلخواهی که بازیکن هنگام ساخت جهان تازهٔ بدون سناریو انتخاب کرده (ذخیره می‌شود). «» = زمین.
+var planet: String = ""
+
+
+func set_planet(c: String) -> void:
+	planet = c if FWConst.CLIMATES.has(c) and c != "temperate" else ""
+	set_climate(planet if planet != "" else "temperate")
+
+
 ## اقلیم زمین را می‌گذارد (ناشناخته = temperate). فقط ظاهر زیست‌بوم و منابع را عوض می‌کند.
 func set_climate(c: String) -> void:
 	world.climate = c if FWConst.CLIMATES.has(c) else "temperate"
@@ -2864,6 +2873,7 @@ func to_dict() -> Dictionary:
 		"villagers_seeded": villagers_seeded,
 		"house_seen": house_seen,
 		"scenario": scenario,
+		"planet": planet,
 		"scenario_applied": scenario_applied,
 		"weather": weather,
 		"forest_growth": forest_growth,
@@ -3041,7 +3051,8 @@ static func from_dict(d: Dictionary):
 	cs.scenario_applied = bool(d.get("scenario_applied", false))
 	if cs.scenario == "space_colony" and cs.rockets.is_empty():
 		cs.rockets.append([64 + 28, 64 + 12])   # ذخیره‌های قدیمی پایگاه فضایی: موشک همان جای ثابت سناریو است
-	cs.set_climate(Scenarios.climate(cs.scenario))
+	cs.planet = str(d.get("planet", "")) if cs.scenario == "" and FWConst.CLIMATES.has(str(d.get("planet", ""))) and str(d.get("planet", "")) != "temperate" else ""
+	cs.set_climate(cs.planet if cs.planet != "" else Scenarios.climate(cs.scenario))
 	cs.next_god_id = maxi(1, int(d.get("next_god_id", 1)))
 	var sf = d.get("species_found", [])
 	if sf is Array:
