@@ -4,6 +4,8 @@ extends CanvasLayer
 const Story = preload("res://scripts/shared/story.gd")
 const Entitlements = preload("res://scripts/client/entitlements.gd")
 const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
+const VehicleSkins = preload("res://scripts/shared/vehicle_skins.gd")
+const Purchases = preload("res://scripts/client/purchases.gd")
 const Packs = preload("res://scripts/shared/blueprint_packs.gd")
 const FWConst = preload("res://scripts/core/const.gd")
 const Arenas = preload("res://scripts/server/arenas.gd")
@@ -62,6 +64,8 @@ var _admin_log: RichTextLabel
 var _menu_panel: PanelContainer
 var _wardrobe_panel: PanelContainer
 var _wardrobe_rows: VBoxContainer
+var _shop_panel: PanelContainer
+var _shop_rows: VBoxContainer
 var _tools_btn: Button
 var _view_btn: Button
 var _inv_btn: Button
@@ -246,8 +250,9 @@ func setup(game_client, game_view) -> void:
 	_build_admin_panel()
 	_build_space_panel()
 	_build_wardrobe_panel()
+	_build_shop_panel()
 	_build_menu_panel()
-	for dp in [_palette, _tools_panel, _inv_panel, _offer_panel, _npc_panel, _furn_panel, _bp_panel, _book_panel, _sp_panel, _arena_panel, _god_panel, _civ_panel, _ai_panel, _aw_panel, _mg_panel, _race_panel, _admin_panel, _space_panel, _wardrobe_panel, _menu_panel]:
+	for dp in [_palette, _tools_panel, _inv_panel, _offer_panel, _npc_panel, _furn_panel, _bp_panel, _book_panel, _sp_panel, _arena_panel, _god_panel, _civ_panel, _ai_panel, _aw_panel, _mg_panel, _race_panel, _admin_panel, _space_panel, _wardrobe_panel, _shop_panel, _menu_panel]:
 		_dock(dp)
 	view.is_over_ui = Callable(self, "is_over_ui")
 	view.building_tapped.connect(_on_building_tapped)
@@ -2959,6 +2964,134 @@ func _fill_wardrobe() -> void:
 			b.disabled = not open
 			b.pressed.connect(func(): _equip_cosmetic(id))
 			grid.add_child(b)
+	_fill_vehicle_looks()
+
+
+## ظاهر وسایل نقلیه (A2): همان قالب ردیف‌های کمد لباس؛ فقط رنگ، بدون اثر روی سرعت یا قدرت.
+func _fill_vehicle_looks() -> void:
+	var vlook: Dictionary = VehicleSkins.sanitize(Settings.get_value("vehicle_look", {}))
+	_wardrobe_rows.add_child(_label(Loc.t("wardrobe_vehicles"), 24, Color("ffd24a")))
+	for veh in VehicleSkins.VEHICLES:
+		_wardrobe_rows.add_child(_label(Loc.t("veh_" + str(veh)), 21, Color("c8f08a")))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 6)
+		grid.add_theme_constant_override("v_separation", 6)
+		_wardrobe_rows.add_child(grid)
+		for it in VehicleSkins.items_for(str(veh)):
+			var id := str(it["id"])
+			var open: bool = Entitlements.skin_unlocked(id)
+			var mark := "✓ " if str(vlook[veh]) == id else ""
+			var tag := "🔒 " if not open else ("✨ " if VehicleSkins.is_premium(id) else "")
+			var b := UiTheme.button(mark + tag + Loc.t(VehicleSkins.label_key(id)), Vector2(0, 52))
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.add_theme_font_size_override("font_size", 18)
+			b.disabled = not open
+			b.pressed.connect(func(): _equip_vehicle_skin(id))
+			grid.add_child(b)
+
+
+func _equip_vehicle_skin(id: String) -> void:
+	var unlocked := func(i) -> bool: return Entitlements.skin_unlocked(str(i))
+	var res: Dictionary = VehicleSkins.equip(Settings.get_value("vehicle_look", {}), id, unlocked)
+	if not bool(res["ok"]):
+		Sfx.play(self, "error")
+		toast(Loc.err(str(res["error"])), Color("ff9a8a"))
+		return
+	Settings.set_value("vehicle_look", res["look"])
+	view.my_avatar.apply_vehicle_look(res["look"])
+	Sfx.play(self, "click")
+	_fill_wardrobe()
+
+
+## فروشگاه (docs/MONETIZATION.md): فهرست محصول‌ها از Purchases. تا درگاه پرداخت روشن نشده همه «فعلاً رایگان» و باز است.
+func _build_shop_panel() -> void:
+	_shop_panel = _panel(0.5, 0.5)
+	_shop_panel.visible = false
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	v.custom_minimum_size = Vector2(540, 0)
+	_shop_panel.add_child(v)
+	v.add_child(_label(Loc.t("shop"), 28, Color("ffd24a")))
+	var hint := _label(Loc.t("shop_hint"), 16, Color("d6e4ff"))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(520, 0)
+	v.add_child(hint)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 320)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	_shop_rows = VBoxContainer.new()
+	_shop_rows.add_theme_constant_override("separation", 8)
+	_shop_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(_shop_rows)
+	var rs := UiTheme.button(Loc.t("shop_restore"), Vector2(0, 52))
+	rs.pressed.connect(_shop_restore)
+	v.add_child(rs)
+	var close := UiTheme.button(Loc.t("back"), Vector2(0, 56))
+	close.pressed.connect(func(): _shop_panel.visible = false)
+	v.add_child(close)
+	_fill_shop()
+
+
+## نام و توضیح محصول از متن‌های موجود (بسته‌ها، استایل‌ها، جهان‌های ویژه).
+static func shop_title(pid: String, p: Dictionary) -> String:
+	if str(p["kind"]) == "world":
+		return Loc.t("scen_" + str(p["ref"]))
+	return Loc.t(pid)
+
+
+func _fill_shop() -> void:
+	for c in _shop_rows.get_children():
+		c.queue_free()
+	var prods: Dictionary = Purchases.products()
+	var keys: Array = prods.keys()
+	keys.sort()
+	for pid in keys:
+		var p: Dictionary = prods[pid]
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 2)
+		_shop_rows.add_child(row)
+		row.add_child(_label(shop_title(str(pid), p), 21, Color("c8f08a")))
+		var dkey := str(pid) + "_d"
+		if str(p["kind"]) == "world":
+			dkey = "scen_" + str(p["ref"]) + "_desc"
+		var d := _label(Loc.t(dkey), 15, Color("d6e4ff"))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(500, 0)
+		row.add_child(d)
+		var b: Button
+		if Purchases.owned(str(pid)):
+			b = UiTheme.button(Loc.t("shop_owned"), Vector2(0, 48))
+			b.disabled = true
+		elif not Entitlements.PAYMENTS_ENABLED:
+			b = UiTheme.button(Loc.t("shop_free_now"), Vector2(0, 48))
+			b.disabled = true
+		else:
+			b = UiTheme.button(Loc.t("shop_buy"), Vector2(0, 48))
+			b.pressed.connect(func(): _shop_buy(str(pid)))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+
+
+func _shop_buy(pid: String) -> void:
+	var res: Dictionary = Purchases.buy(pid, Purchases.store_gateway)
+	if not bool(res["ok"]):
+		Sfx.play(self, "error")
+		toast(Loc.t("shop_err_" + str(res["error"])), Color("ff9a8a"))
+		return
+	Sfx.play(self, "click")
+	toast(Loc.t("shop_bought"), Color("9be3a0"))
+	_fill_shop()
+	_fill_wardrobe()
+
+
+## بازیابی خریدها از فروشگاه واقعی؛ تا وصل نشده فهرست خالی است و چیزی تغییر نمی‌کند.
+func _shop_restore() -> void:
+	var n := Purchases.restore(Purchases.store_owned_ids())
+	toast(Loc.fmt("shop_restored", [n]), Color("9be3a0"))
+	_fill_shop()
+	_fill_wardrobe()
 
 
 func _equip_cosmetic(id: String) -> void:
@@ -3007,6 +3140,13 @@ func _build_menu_panel() -> void:
 		_fill_wardrobe()
 		_wardrobe_panel.visible = true)
 	v.add_child(wd)
+	var shp := UiTheme.button(Loc.t("btn_shop"), Vector2(0, 60))
+	shp.pressed.connect(func():
+		Sfx.play(self, "click")
+		_menu_panel.visible = false
+		_fill_shop()
+		_shop_panel.visible = true)
+	v.add_child(shp)
 	var snd := UiTheme.button("♪", Vector2(0, 56))
 	snd.pressed.connect(func(): Sfx.enabled = not Sfx.enabled)
 	v.add_child(snd)

@@ -2,14 +2,27 @@ extends RefCounted
 ## لایهٔ خرید (مرحلهٔ A/C از docs/MONETIZATION.md). بازی فقط این‌جا را می‌شناسد؛ فروشگاه واقعی (کافه‌بازار، مایکت، Google Play، ...)
 ## بعداً فقط یک «درگاه» (Callable) است که با شناسهٔ محصول صدا زده می‌شود و true/false برمی‌گرداند. تا وقتی
 ## Entitlements.PAYMENTS_ENABLED خاموش است همهٔ محتوا باز است و خریدی انجام نمی‌شود.
-## هر محصول یک «حق استفاده» (entitlement) است، نه اثر بازی: kind = pack (بستهٔ طرح) | style (بستهٔ ظاهر) | world (جهان ویژه) | flag.
+## هر محصول یک «حق استفاده» (entitlement) است، نه اثر بازی: kind = pack (بستهٔ طرح) | style (بستهٔ ظاهر شخصیت) | vpack (بستهٔ ظاهر وسایل نقلیه) | world (جهان ویژه) | flag.
 
 const Entitlements = preload("res://scripts/client/entitlements.gd")
 const Scenarios = preload("res://scripts/shared/scenarios.gd")
 const Packs = preload("res://scripts/shared/blueprint_packs.gd")
 const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
+const VehicleSkins = preload("res://scripts/shared/vehicle_skins.gd")
 
 const AD_FREE := "ads_free"
+
+## درگاه فروشگاه واقعی (مرحلهٔ C): Callable(product_id) -> bool. تا وصل نشده خالی است و خرید با no_gateway رد می‌شود.
+static var store_gateway: Callable = Callable()
+## فهرست شناسهٔ محصول‌هایی که فروشگاه واقعی می‌گوید کاربر دارد (برای restore). Callable() -> Array؛ تا وصل نشده خالی.
+static var store_owned_lister: Callable = Callable()
+
+
+static func store_owned_ids() -> Array:
+	if not store_owned_lister.is_valid():
+		return []
+	var r = store_owned_lister.call()
+	return r if r is Array else []
 
 
 ## همهٔ محصول‌ها: {شناسهٔ محصول: {kind, ref}}؛ از بسته‌ها و جهان‌های ویژهٔ موجود ساخته می‌شود تا با افزودن محتوا خودکار به‌روز شود.
@@ -20,6 +33,8 @@ static func products() -> Dictionary:
 			out["pack_" + str(pid)] = {"kind": "pack", "ref": str(pid)}
 	for sid in Cosmetics.PACKS:
 		out["style_" + str(sid)] = {"kind": "style", "ref": str(sid)}
+	for vid in VehicleSkins.PACKS:
+		out["vpack_" + str(vid)] = {"kind": "vpack", "ref": str(vid)}
 	for wid in Scenarios.ids():
 		if Scenarios.is_premium(str(wid)):
 			out["world_" + str(wid)] = {"kind": "world", "ref": str(wid)}
@@ -41,6 +56,8 @@ static func owned(product_id: String) -> bool:
 			return Entitlements.pack_owned(ref)
 		"style":
 			return Entitlements.style_owned(ref)
+		"vpack":
+			return Entitlements.vpack_owned(ref)
 		"world":
 			return Entitlements.world_owned(ref)
 		"flag":
@@ -59,6 +76,8 @@ static func grant(product_id: String) -> bool:
 			Entitlements.unlock_pack(ref)
 		"style":
 			Entitlements.unlock_style(ref)
+		"vpack":
+			Entitlements.unlock_vpack(ref)
 		"world":
 			Entitlements.unlock(ref)
 		"flag":

@@ -7,12 +7,14 @@ const Settings = preload("res://scripts/client/settings.gd")
 const Scenarios = preload("res://scripts/shared/scenarios.gd")
 const Packs = preload("res://scripts/shared/blueprint_packs.gd")
 const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
+const VehicleSkins = preload("res://scripts/shared/vehicle_skins.gd")
 
 const PAYMENTS_ENABLED := false
 const KEY := "unlocked_worlds"
 const PACK_KEY := "unlocked_packs"
 const STYLE_KEY := "unlocked_styles"
 const FLAG_KEY := "purchase_flags"
+const VPACK_KEY := "unlocked_vehicle_packs"
 
 
 static func is_unlocked(id: String) -> bool:
@@ -106,3 +108,28 @@ static func style_unlocked(id: String) -> bool:
 static func item_unlocked(item_id: String) -> bool:
 	var pk: String = Cosmetics.pack_of(item_id)
 	return pk == "" or style_unlocked(pk)
+
+
+# ---- ظاهر وسایل نقلیه (A2): همان قاعدهٔ بستهٔ استایل ----
+
+static func vpack_owned(id: String) -> bool:
+	return _list(VPACK_KEY).has(id)
+
+
+## فقط پس از تأیید خرید در درگاه صدا زده شود.
+static func unlock_vpack(id: String) -> void:
+	if VehicleSkins.PACKS.has(id):
+		_add(VPACK_KEY, id)
+
+
+## بستهٔ ظاهر وسیله: تا درگاه پرداخت وصل نشده همه باز است.
+static func vpack_unlocked(id: String) -> bool:
+	if not VehicleSkins.PACKS.has(id) or not PAYMENTS_ENABLED:
+		return true
+	return vpack_owned(id)
+
+
+## ظاهر وسیله: رایگان‌ها همیشه باز؛ بسته‌دار با باز بودن بستهٔ خودش.
+static func skin_unlocked(skin_id: String) -> bool:
+	var pk: String = VehicleSkins.pack_of(skin_id)
+	return pk == "" or vpack_unlocked(pk)

@@ -3,6 +3,7 @@ extends Node3D
 
 const MeshBuilder = preload("res://scripts/client/mesh_builder.gd")
 const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
+const VehicleSkins = preload("res://scripts/shared/vehicle_skins.gd")
 
 static var _font: Font = null
 
@@ -17,6 +18,8 @@ var boat_node: MeshInstance3D = null
 var horse_node: MeshInstance3D = null
 var car_node: MeshInstance3D = null
 var _boat_t: float = 0.0
+## ظاهر وسایل نقلیه (فقط روی دستگاه خود بازیکن؛ docs/MONETIZATION.md A2). بقیه پیش‌فرض می‌بینند.
+var vehicle_look: Dictionary = VehicleSkins.default_look()
 
 
 static func font() -> Font:
@@ -118,8 +121,9 @@ func set_boat(on: bool) -> void:
 		boat_node = null
 		return
 	var mb := MeshBuilder.new()
-	var wood := Color("8a5a35")
-	var dark := Color("5e3b22")
+	var bc: Dictionary = VehicleSkins.colors(vehicle_look, "boat")
+	var wood: Color = bc["color"]
+	var dark: Color = bc["accent"]
 	mb.add_box(Vector3(0, 0.05, 0), Vector3(1.2, 0.4, 2.2), wood)
 	mb.add_box(Vector3(0, 0.05, 1.35), Vector3(0.7, 0.36, 0.7), wood)
 	mb.add_box(Vector3(0, 0.05, 1.8), Vector3(0.3, 0.32, 0.4), wood)
@@ -142,8 +146,9 @@ func set_horse(on: bool) -> void:
 		horse_node = null
 		return
 	var mb := MeshBuilder.new()
-	var coat := Color("8b5a2b")
-	var dark := Color("3b2412")
+	var hc: Dictionary = VehicleSkins.colors(vehicle_look, "horse")
+	var coat: Color = hc["color"]
+	var dark: Color = hc["accent"]
 	mb.add_box(Vector3(0, 0.62, 0), Vector3(0.55, 0.5, 1.5), coat)           # بدنه
 	mb.add_box(Vector3(0, 0.95, 0.85), Vector3(0.3, 0.6, 0.35), coat)        # گردن
 	mb.add_box(Vector3(0, 1.2, 1.1), Vector3(0.28, 0.3, 0.55), coat)         # سر
@@ -169,7 +174,7 @@ func set_car(on: bool) -> void:
 		car_node = null
 		return
 	var mb := MeshBuilder.new()
-	var paint := Color("c0392b")
+	var paint: Color = VehicleSkins.colors(vehicle_look, "car")["color"]
 	var glass := Color("9fd3f0")
 	var tire := Color("1c1c1c")
 	mb.add_box(Vector3(0, 0.45, 0), Vector3(1.1, 0.4, 2.2), paint)             # بدنه
@@ -187,6 +192,20 @@ func set_car(on: bool) -> void:
 	car_node.material_override = MeshBuilder.material()
 	car_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(car_node)
+
+
+## تغییر ظاهر وسایل در بازی: وسیلهٔ فعلی (اگر سوارش هستیم) با رنگ تازه بازسازی می‌شود.
+func apply_vehicle_look(look: Dictionary) -> void:
+	vehicle_look = VehicleSkins.sanitize(look)
+	if boat_node != null:
+		set_boat(false)
+		set_boat(true)
+	if horse_node != null:
+		set_horse(false)
+		set_horse(true)
+	if car_node != null:
+		set_car(false)
+		set_car(true)
 
 
 func teleport_to(p: Vector3) -> void:

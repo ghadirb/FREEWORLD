@@ -23,6 +23,8 @@ const ScenarioApply = preload("res://scripts/server/scenario_apply.gd")
 const Entitlements = preload("res://scripts/client/entitlements.gd")
 const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
 const Purchases = preload("res://scripts/client/purchases.gd")
+const VehicleSkins = preload("res://scripts/shared/vehicle_skins.gd")
+const AvatarT = preload("res://scripts/client/avatar.gd")
 const Loc = preload("res://scripts/client/loc.gd")
 const Gravity = preload("res://scripts/shared/gravity.gd")
 const Story = preload("res://scripts/shared/story.gd")
@@ -91,6 +93,7 @@ func _init() -> void:
 	test_family_guard()
 	test_alien_ships()
 	test_wardrobe_and_purchases()
+	test_vehicle_skins_and_shop()
 	test_group_race()
 	test_boat()
 	test_god_tools()
@@ -3468,6 +3471,88 @@ func test_wardrobe_and_purchases() -> void:
 		texts_ok = texts_ok and Loc.FA.has("cos_slot_" + sl) and Loc.EN.has("cos_slot_" + sl)
 	check(texts_ok, "every wardrobe item and slot has fa and en text")
 	for k in [Entitlements.KEY, Entitlements.PACK_KEY, Entitlements.STYLE_KEY, Entitlements.FLAG_KEY]:
+		Settings.set_value(k, [])
+
+
+func test_vehicle_skins_and_shop() -> void:
+	print("-- vehicle skins and shop (monetization step A2)")
+	Settings.persist = false
+	for k in [Entitlements.KEY, Entitlements.PACK_KEY, Entitlements.STYLE_KEY, Entitlements.FLAG_KEY, Entitlements.VPACK_KEY]:
+		Settings.set_value(k, [])
+	# فهرست
+	var seen: Dictionary = {}
+	var ok_catalog := true
+	for it in VehicleSkins.ITEMS:
+		var id: String = str(it["id"])
+		ok_catalog = ok_catalog and not seen.has(id) and VehicleSkins.VEHICLES.has(str(it["vehicle"]))
+		ok_catalog = ok_catalog and (str(it.get("pack", "")) == "" or VehicleSkins.PACKS.has(str(it["pack"])))
+		ok_catalog = ok_catalog and str(it["color"]).is_valid_html_color()
+		seen[id] = true
+	check(ok_catalog, "vehicle skin ids are unique; vehicles, packs and colors are valid")
+	var defaults_free := true
+	for v in VehicleSkins.VEHICLES:
+		var d: String = str(VehicleSkins.DEFAULTS[v])
+		defaults_free = defaults_free and VehicleSkins.has(d) and not VehicleSkins.is_premium(d) and str(VehicleSkins.item(d)["vehicle"]) == v
+		defaults_free = defaults_free and VehicleSkins.items_for(v).size() >= 3
+	check(defaults_free, "every vehicle has a free default and at least three looks")
+	for pk in VehicleSkins.PACKS:
+		check(VehicleSkins.items_in_pack(str(pk)).size() >= 3, "vehicle pack %s has items" % pk)
+	# ایمن‌سازی و پوشیدن
+	var dirty: Dictionary = VehicleSkins.sanitize({"car": "boat_pirate", "boat": "nope", "horse": "horse_white", "x": 1})
+	check(dirty["car"] == "car_red" and dirty["boat"] == "boat_wood" and dirty["horse"] == "horse_white" and not dirty.has("x"), "bad or misplaced vehicle looks fall back to the default")
+	check(VehicleSkins.sanitize(null) == VehicleSkins.default_look(), "non-dictionary vehicle look is the default")
+	var only_free := func(i) -> bool: return not VehicleSkins.is_premium(str(i))
+	var open_all := func(_i) -> bool: return true
+	var e1: Dictionary = VehicleSkins.equip(VehicleSkins.default_look(), "car_blue", only_free)
+	check(bool(e1["ok"]) and e1["look"]["car"] == "car_blue" and e1["look"]["boat"] == "boat_wood", "equipping changes only its own vehicle")
+	check(str(VehicleSkins.equip(VehicleSkins.default_look(), "car_flame", only_free)["error"]) == "locked_item", "a locked vehicle look cannot be used")
+	check(str(VehicleSkins.equip(VehicleSkins.default_look(), "nope", open_all)["error"]) == "bad_item", "an unknown vehicle look cannot be used")
+	var col: Dictionary = VehicleSkins.colors({"horse": "horse_golden"}, "horse")
+	check(col["color"] == Color("d9a93a") and col["accent"] == Color("8a5f12"), "colors come from the chosen look")
+	check(VehicleSkins.colors({}, "car")["color"] == Color("c0392b"), "the default car keeps the original red")
+	# قفل‌بازی
+	check(not Entitlements.PAYMENTS_ENABLED and Entitlements.skin_unlocked("car_flame") and Entitlements.vpack_unlocked("racer"), "vehicle looks are open until payments are connected")
+	check(not Entitlements.vpack_owned("racer") and not Purchases.owned("vpack_racer"), "the racer pack is not owned yet")
+	Entitlements.unlock_vpack("nope")
+	check(not Entitlements.vpack_owned("nope"), "an unknown vehicle pack is never unlocked")
+	# خرید
+	check(Purchases.has("vpack_racer") and str(Purchases.products()["vpack_racer"]["kind"]) == "vpack", "the racer pack is a product")
+	var good := func(_p) -> bool: return true
+	check(str(Purchases.buy("vpack_racer", Callable(), true)["error"]) == "no_gateway", "no store connected for vehicle packs")
+	check(bool(Purchases.buy("vpack_racer", good, true)["ok"]) and Entitlements.vpack_owned("racer") and Purchases.owned("vpack_racer"), "a confirmed payment grants the vehicle pack")
+	check(Purchases.restore(["vpack_racer", "nope"]) == 1, "restore re-grants the vehicle pack and ignores unknown ids")
+	# درگاه و بازیابی
+	check(not Purchases.store_gateway.is_valid() and Purchases.store_owned_ids().is_empty(), "no store gateway or owned list by default")
+	Purchases.store_owned_lister = func(): return ["style_neon"]
+	check(Purchases.store_owned_ids() == ["style_neon"], "an injected owned-list is read")
+	Purchases.store_owned_lister = Callable()
+	# پیراهن/وسیله روی آواتار
+	var av = AvatarT.new()
+	av.vehicle_look = VehicleSkins.sanitize({"car": "car_neon"})
+	av.set_car(true)
+	check(av.car_node != null, "the car is built with the chosen look")
+	av.apply_vehicle_look({"car": "car_black"})
+	check(av.car_node != null and av.vehicle_look["car"] == "car_black", "changing the look rebuilds the car in place")
+	av.set_car(false)
+	av.apply_vehicle_look({"boat": "boat_royal", "horse": "horse_white"})
+	check(av.car_node == null and av.boat_node == null and av.horse_node == null, "changing a look does not summon a vehicle")
+	av.free()
+	# متن‌ها
+	var texts_ok := true
+	for id in VehicleSkins.ids():
+		texts_ok = texts_ok and Loc.FA.has("skin_" + id) and Loc.EN.has("skin_" + id)
+	for v in VehicleSkins.VEHICLES:
+		texts_ok = texts_ok and Loc.FA.has("veh_" + v) and Loc.EN.has("veh_" + v)
+	for pid in Purchases.products():
+		var p: Dictionary = Purchases.products()[pid]
+		var key: String = "scen_" + str(p["ref"]) if str(p["kind"]) == "world" else str(pid)
+		texts_ok = texts_ok and Loc.FA.has(key) and Loc.EN.has(key)
+		if str(p["kind"]) != "world":
+			texts_ok = texts_ok and Loc.FA.has(key + "_d") and Loc.EN.has(key + "_d")
+	for e in ["payments_off", "no_gateway", "payment_failed", "already_owned", "bad_product"]:
+		texts_ok = texts_ok and Loc.FA.has("shop_err_" + e) and Loc.EN.has("shop_err_" + e)
+	check(texts_ok, "every vehicle look, product and shop error has fa and en text")
+	for k in [Entitlements.KEY, Entitlements.PACK_KEY, Entitlements.STYLE_KEY, Entitlements.FLAG_KEY, Entitlements.VPACK_KEY]:
 		Settings.set_value(k, [])
 
 
