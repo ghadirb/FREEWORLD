@@ -3139,6 +3139,9 @@ func _on_notice(code: String, args: Dictionary) -> void:
 		"gear_made":
 			Sfx.play(self, "place")
 			toast(Loc.fmt("msg_gear_made", [Loc.t("craft_" + str(args["item"]))]), Color("c8f08a"))
+		"fire_near":
+			Sfx.play(self, "error")
+			toast(Loc.t("msg_fire_near"), Color("ffb36b"))
 		"wild_died":
 			Sfx.play(self, "error")
 			toast(Loc.t("msg_wild_died"), Color("ff9a8a"))

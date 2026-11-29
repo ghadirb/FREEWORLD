@@ -789,6 +789,17 @@ func _run() -> void:
 		server.cs._del_block(Vector3i(tx, ty, tz))
 	server.peers[1]["pos"] = hs
 	server.peers[1]["last_move"] = Time.get_ticks_msec()
+	# فرار از آتش‌سوزی (پروتکل ۶۳): کنار درخت سوزان سلامت کم می‌شود؛ هشدار می‌آید
+	if not server.cs.creative:
+		var hp0: float = float(server.cs.accounts["hosty"].get("hp", FWConst.PLAYER_HP_MAX))
+		server.cs.god[9901] = {"kind": "tree", "x": hs.x + 1.0, "z": hs.z}
+		server.cs.fire[9901] = 30.0
+		await create_timer(2.6).timeout
+		var hp1: float = float(server.cs.accounts["hosty"].get("hp", FWConst.PLAYER_HP_MAX))
+		ok(hp1 < hp0, "standing next to a burning tree hurts the player")
+		server.cs.fire.erase(9901)
+		server.cs.god.erase(9901)
+		server.cs.accounts["hosty"]["hp"] = FWConst.PLAYER_HP_MAX
 	c.toggle_car()
 	await create_timer(0.3).timeout
 	ok(not c.driving, "no driving without a car")

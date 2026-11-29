@@ -901,6 +901,9 @@ func _wild_step(dt: float) -> void:
 			peers[dpid]["last_move"] = Time.get_ticks_msec()
 			_send(dpid, "s2c_teleport", tp.x, tp.z)
 			_notice(dpid, "wild_died")
+	for n in res["fire_warn"]:
+		if by_name.has(n):
+			_notice(by_name[n], "fire_near")
 	for n in res["vitals"]:
 		if by_name.has(n):
 			_send(by_name[n], "s2c_vitals", cs.vitals_public(n))

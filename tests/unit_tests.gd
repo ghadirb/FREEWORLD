@@ -84,6 +84,7 @@ func _init() -> void:
 	test_car_race()
 	test_trains()
 	test_train_ride()
+	test_fire_escape()
 	test_group_race()
 	test_boat()
 	test_god_tools()
@@ -3388,6 +3389,33 @@ func test_civilization() -> void:
 	var d2: Dictionary = cs.to_dict()
 	check(d2.has("civ") and d2["civ"]["items"].size() == 1, "civ is part of the city save")
 	check(FWConst.PROTOCOL_VERSION >= 45, "protocol bumped for the civilization message")
+
+
+func test_fire_escape() -> void:
+	print("-- fire escape")
+	var cs = CityState.new(31337)
+	check(cs.fire_hurt(1.0, {"a": Vector2(100.0, 100.0)})["hurt"].is_empty(), "no fire: nobody is hurt")
+	cs.god[9001] = {"kind": "tree", "x": 100.0, "z": 100.0}
+	cs.fire[9001] = FWConst.FIRE_BURN_SECONDS
+	check(cs.fire_sources().size() == 1, "a burning planted tree is a fire source")
+	var near := Vector2(101.0, 100.0)
+	var mid := Vector2(103.0, 100.0)
+	var far := Vector2(120.0, 100.0)
+	var r1: Dictionary = cs.fire_hurt(0.6, {"near": near, "mid": mid, "far": far})
+	check(r1["hurt"].is_empty(), "burning needs time standing next to the fire")
+	check(r1["warn"].has("near") and r1["warn"].has("mid") and not r1["warn"].has("far"), "players within the warning range are warned once")
+	var r2: Dictionary = cs.fire_hurt(0.6, {"near": near, "mid": mid, "far": far})
+	check(r2["hurt"].size() == 1 and str(r2["hurt"][0]["name"]) == "near" and float(r2["hurt"][0]["amount"]) == FWConst.FIRE_HURT_AMOUNT, "only the player right next to the fire is burned")
+	check(r2["warn"].is_empty(), "the warning is not repeated while staying near")
+	var r3: Dictionary = cs.fire_hurt(0.6, {"near": Vector2(110.0, 100.0)})
+	check(r3["hurt"].is_empty(), "escaping the fire stops the burning")
+	var r4: Dictionary = cs.fire_hurt(0.1, {"near": near})
+	check(r4["warn"].has("near"), "coming back warns again")
+	cs.creative = true
+	check(cs.fire_hurt(5.0, {"near": near})["hurt"].is_empty(), "fire is harmless in creative worlds")
+	cs.creative = false
+	cs.fire.erase(9001)
+	check(cs.fire_hurt(5.0, {"near": near})["hurt"].is_empty(), "a burnt-out fire no longer hurts")
 
 
 func test_world_rules() -> void:

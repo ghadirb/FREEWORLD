@@ -96,6 +96,8 @@ var arenas = Arenas.new()
 var civ = Civ.new()   # تمدن‌ها (پروتکل ۴۵)
 var caves = Cave.new()  # سیاه‌چال معدن‌ها (ذخیره نمی‌شود)
 var wild = Wild.new() # دشمنان وحشی (پروتکل ۴۷؛ ذخیره نمی‌شود)
+var _fire_hurt_t: Dictionary = {}   # نام → ثانیهٔ انباشتهٔ بودن نزدیک آتش (موقت)
+var _fire_warned: Dictionary = {}    # نام → true تا وقتی در محدودهٔ هشدار است (موقت)
 var _hurt_t: Dictionary = {}   # نام → ثانیه از آخرین آسیب (برای بهبود سلامت)
 ## ساخت بلوکی: Vector3i -> [نوع, رنگ, مالک]. block_cells شمارندهٔ بلوک در هر خانهٔ ۲×۲ شبکهٔ ساختمان است.
 var blocks: Dictionary = {}
@@ -1205,7 +1207,9 @@ func wild_step(dt: float, exposed: Dictionary, in_mine: Dictionary = {}) -> Dict
 	var res: Dictionary = wild.step(dt, players, Wild.is_night(world_time), Callable(self, "_wild_land"), Vector2(sp.x, sp.z), not creative, CharDanger.exposed(self))
 	CharDanger.apply(self, res["hurt_chars"], res["char_kills"])   # شخصیت‌ها هم هدف دشمن شبانه‌اند؛ می‌گریزند، پناه می‌گیرند یا می‌جنگند
 	res["hurt"].append_array(CharRaid.step(self, dt, players))   # شخصیت‌های دشمنِ بازیکن (جنگ علیه بازیکن)
-	var out := {"send": bool(res["send"]), "vitals": [], "died": [], "kills": res["kills"], "inv": [], "money": [], "cave_send": []}
+	var fire_res: Dictionary = fire_hurt(dt, exposed)
+	res["hurt"].append_array(fire_res["hurt"])   # آتش‌سوزی: نزدیک درخت سوزان آسیب می‌بینید
+	var out := {"send": bool(res["send"]), "vitals": [], "died": [], "kills": res["kills"], "inv": [], "money": [], "cave_send": [], "fire_warn": fire_res["warn"]}
 	# سیاه‌چال معدن‌ها: in_mine = {نام: {"mine": شناسه، "pos": Vector2 محلی}}؛ در جهان خلاقانه دشمنی نیست.
 	var groups := {}
 	if not creative:
@@ -1542,6 +1546,54 @@ func fire_step(dt: float) -> bool:
 			nfire[nk] = FWConst.FIRE_BURN_SECONDS
 			nfire_dirty = true
 	return changed
+
+
+## موقعیت همهٔ درخت‌های در حال سوختن (کاشته‌شده و طبیعی).
+func fire_sources() -> Array:
+	var out: Array = []
+	for id in fire:
+		if god.has(id):
+			out.append(Vector2(float(god[id]["x"]), float(god[id]["z"])))
+	for key in nfire:
+		var parts: PackedStringArray = str(key).split(",")
+		var nn: Dictionary = world.resource_in_cell(int(parts[0]), int(parts[1]))
+		if not nn.is_empty():
+			out.append(Vector2(float(nn["x"]), float(nn["z"])))
+	return out
+
+
+## فرار از آتش (پروتکل ۶۳): exposed = {نام: Vector2} بازیکنان بیرونِ ساختمان. هر FIRE_HURT_INTERVAL ثانیه ماندن در FIRE_HURT_RANGE یک ضربه؛
+## «warn» نام کسانی است که تازه وارد FIRE_WARN_RANGE شده‌اند (هشدار یک‌بار). جهان خلاقانه بی‌آسیب است. خروجی: {hurt: [{name, amount}], warn: [نام]}.
+func fire_hurt(dt: float, exposed: Dictionary) -> Dictionary:
+	var out := {"hurt": [], "warn": []}
+	if creative or (fire.is_empty() and nfire.is_empty()):
+		_fire_hurt_t.clear()
+		_fire_warned.clear()
+		return out
+	var src: Array = fire_sources()
+	for name in exposed:
+		var pos: Vector2 = exposed[name]
+		var nearest := INF
+		for s in src:
+			nearest = minf(nearest, pos.distance_to(s))
+		if nearest <= FWConst.FIRE_WARN_RANGE:
+			if not _fire_warned.has(name):
+				_fire_warned[name] = true
+				out["warn"].append(name)
+		else:
+			_fire_warned.erase(name)
+		if nearest <= FWConst.FIRE_HURT_RANGE:
+			_fire_hurt_t[name] = float(_fire_hurt_t.get(name, 0.0)) + dt
+			if float(_fire_hurt_t[name]) >= FWConst.FIRE_HURT_INTERVAL:
+				_fire_hurt_t[name] = float(_fire_hurt_t[name]) - FWConst.FIRE_HURT_INTERVAL
+				out["hurt"].append({"name": name, "amount": FWConst.FIRE_HURT_AMOUNT})
+		else:
+			_fire_hurt_t.erase(name)
+	for name in _fire_warned.keys():   # بازیکنی که دیگر بیرون نیست (داخل ساختمان/رفته)
+		if not exposed.has(name):
+			_fire_warned.erase(name)
+			_fire_hurt_t.erase(name)
+	return out
 
 
 func nfire_flat() -> PackedInt32Array:
