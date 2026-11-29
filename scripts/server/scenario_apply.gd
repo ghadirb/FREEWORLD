@@ -27,6 +27,8 @@ static func apply(cs, id: String) -> int:
 	NpcSim.ensure_npcs(cs, clampi(int(d["npcs"]), FWConst.NPC_COUNT, FWConst.NPC_NAMES.size()))
 	_name_cast(cs, id)
 	var placed := _place_columns(cs, Scenarios.columns(id))
+	if (d["structures"] as Array).has("rocket"):
+		cs.rockets.append([Scenarios.CENTER + 28, Scenarios.CENTER + 12])
 	placed += _place_legend_markers(cs, id)
 	_scatter_god(cs, id, d)
 	return placed

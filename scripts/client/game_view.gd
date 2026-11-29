@@ -25,6 +25,8 @@ const Arenas = preload("res://scripts/server/arenas.gd")
 
 signal building_tapped(id: int)
 signal npc_tapped(id: int)
+signal rocket_tapped
+signal rocket_far
 signal ghost_changed(error: String)
 signal mode_changed(new_mode: String)
 signal tool_changed
@@ -693,6 +695,24 @@ func _feedback(code: String) -> void:
 
 
 ## نزدیک‌ترین گرهٔ منبع (درخت/سنگ/خاک رس) که پرتو لمس از کنارش می‌گذرد.
+const ROCKET_REACH := 14.0
+
+
+## لمس موشک: ستون محور موشک (از پایین تا ۱۲ بلوک بالاتر) با پرتوی لمس سنجیده می‌شود. موقعیت موشک یا Vector2(-1e9, 0).
+func _pick_rocket(o: Vector3, d: Vector3) -> Vector2:
+	var best := Vector2(-1.0e9, 0.0)
+	var best_t := 1.0e9
+	for r in client.rockets:
+		var rc := Vector2(float(r[0]) + 0.5, float(r[1]) + 0.5)
+		for k in 14:
+			var c := Vector3(rc.x, my_pos.y - 2.0 + float(k), rc.y)
+			var t := (c - o).dot(d)
+			if t > 0.0 and t < best_t and (c - (o + d * t)).length() <= 1.7:
+				best_t = t
+				best = rc
+	return best
+
+
 func _pick_resource(o: Vector3, d: Vector3, only_kind: String = "") -> Dictionary:
 	var per := FWConst.RESOURCE_CELL
 	var r0 := int(floor(my_pos.x / per))
@@ -895,6 +915,14 @@ func _tap(pos: Vector2) -> void:
 		if best_npc >= 0:
 			Sfx.play(self, "click")
 			npc_tapped.emit(best_npc)
+			return
+		var rk := _pick_rocket(ro, rd)
+		if rk.x > -1.0e8:
+			Sfx.play(self, "click")
+			if Vector2(my_pos.x, my_pos.z).distance_to(rk) > ROCKET_REACH:
+				rocket_far.emit()
+			else:
+				rocket_tapped.emit()
 			return
 		var chest := _pick_resource(cam.camera.project_ray_origin(pos), cam.camera.project_ray_normal(pos), "chest")
 		if not chest.is_empty():
