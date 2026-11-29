@@ -267,6 +267,32 @@ static func step(cs, npc: Dictionary, dt: float, advance: Callable) -> void:
 	_exec(cs, npc, dt, advance)
 
 
+## یک دور «غیاب»: تصمیم‌گیری و اجرای سریع برنامه با اقدامات واقعی (gather/place_building/trade)، بدون حرکت قدم‌به‌قدم.
+## لشکرکشی و عقب‌نشینی در غیاب اجرا نمی‌شود تا شخصیت‌ها بدون حضور بازیکن به هم آسیب نزنند.
+static func absence_cycle(cs, npc: Dictionary, step_limit: int) -> void:
+	var ai: Dictionary = npc["ai"]
+	if not bool(cs.ai_settings["on"]) or not cs.accounts.has(str(npc.get("acct", ""))):
+		return
+	reveal(npc)
+	cs.ai_thinks_left = 99
+	if (ai["plan"] as Array).is_empty():
+		think(cs, npc)
+	var jump := func(c, n: Dictionary, pos: Vector2, target: Vector2, _dt: float) -> Dictionary:
+		var away: Vector2 = pos - target
+		var stand: Vector2 = target + (away.normalized() if away.length() > 0.01 else Vector2(1, 0)) * 1.0
+		return {"p": stand, "arrived": true}
+	var guard := 0
+	while not (ai["plan"] as Array).is_empty() and guard < step_limit:
+		guard += 1
+		var t: String = str((ai["plan"] as Array)[0]["t"])
+		if t == "march" or t == "retreat":
+			ai["plan"] = []
+			ai["active"] = {}
+			break
+		_exec(cs, npc, 10.0, jump)
+	npc["state"] = "idle"
+
+
 # ---------------- مشاهده و هدف‌ها ----------------
 
 static func _owned(cs, acct: String) -> Dictionary:

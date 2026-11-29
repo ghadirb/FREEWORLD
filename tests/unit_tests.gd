@@ -99,6 +99,7 @@ func _init() -> void:
 	test_world_rules()
 	test_capacity_scale()
 	test_voyage()
+	test_absence_simulation()
 	test_character_not_blocked_by_villagers()
 	test_civilization()
 	test_wild()
@@ -2891,6 +2892,67 @@ func test_character_not_blocked_by_villagers() -> void:
 	var r: Dictionary = CharAI.spawn(cs, "trader")
 	check(bool(r["ok"]), "a character is created although villagers fill the NPC cap")
 	check(Res.count_capped(cs) == 0, "villagers and characters are not counted in the ordinary resident cap")
+
+
+func test_absence_simulation() -> void:
+	print("-- absence simulation: characters live on while the player is away")
+	var CharAI = load("res://scripts/server/char_ai.gd")
+	var Abs = load("res://scripts/server/char_absence.gd")
+	var NpcSim = load("res://scripts/server/npc_sim.gd")
+	var cs = CityState.new(5151)
+	NpcSim.ensure_npcs(cs)
+	cs.provision_admin("boss", "secret")
+	check(bool(CharAI.spawn(cs, "trader")["ok"]) and bool(CharAI.spawn(cs, "rival")["ok"]), "two characters are created for the absence test")
+	# زمان: غیاب کوتاه نادیده گرفته می‌شود، بلند محدود می‌شود
+	cs.saved_unix = 1000
+	check(Abs.away_world_seconds(cs, 1000 + 60) == 0.0, "a short absence is ignored")
+	check(Abs.away_world_seconds(cs, 1000 + 600) == 600.0 * FWConst.TIME_SCALE, "world seconds follow the real gap and the time scale")
+	check(Abs.away_world_seconds(cs, 1000 + 10000000) == float(FWConst.ABSENCE_MAX_WORLD_DAYS) * 86400.0, "a very long absence is capped")
+	cs.saved_unix = 0
+	check(Abs.away_world_seconds(cs, 99999) == 0.0, "an old save without a timestamp is not simulated")
+	# جبران
+	var day0: int = cs.day_count
+	var th0: int = 0
+	for n in cs.npcs:
+		if CharAI.is_ai(n):
+			th0 += int(n["ai"]["stats"]["thoughts"])
+	var rep: Dictionary = Abs.catch_up(cs, 86400.0)
+	var th1: int = 0
+	var gone_to_war := false
+	for n2 in cs.npcs:
+		if CharAI.is_ai(n2):
+			th1 += int(n2["ai"]["stats"]["thoughts"])
+			if str(n2["state"]) == "walk":
+				gone_to_war = true
+	check(int(rep["chars"]) == 2 and int(rep["cycles"]) > 0, "both characters took part in the catch-up")
+	check(cs.day_count > day0, "the world clock advanced a full day")
+	check(th1 > th0, "characters made decisions while the player was away")
+	check(int(rep["gathered"]) + int(rep["built"]) + int(rep["sold"]) > 0, "their actions had real effects in the world")
+	check(not gone_to_war and cs.ai_events.is_empty(), "no stale events remain and nobody is left mid-march")
+	check(not cs.absence.is_empty() and float(cs.absence["days"]) >= 1.0, "a report is kept for the returning player")
+	# سطح دوم: شخصیت دور دور کمتری می‌گیرد
+	var cs2 = CityState.new(5152)
+	NpcSim.ensure_npcs(cs2)
+	cs2.provision_admin("boss", "secret")
+	CharAI.spawn(cs2, "trader")
+	var far_npc: Dictionary = cs2.npcs[cs2.npcs.size() - 1]
+	far_npc["x"] = CharAI.plaza().x + 300.0   # دور از میدان و از بازیکن
+	far_npc["z"] = CharAI.plaza().y + 300.0
+	cs2.accounts["boss"]["pos"] = [CharAI.plaza().x + 500.0, 0.0, CharAI.plaza().y + 500.0]
+	var near_cycles: int = int(Abs.catch_up(cs, 86400.0)["cycles"])
+	var far_cycles: int = int(Abs.catch_up(cs2, 86400.0)["cycles"])
+	check(far_cycles >= 1 and far_cycles < near_cycles, "a far character gets fewer decision rounds")
+	# ذخیره و بارگذاری: مهر زمان
+	var back = CityState.from_dict(JSON.parse_string(JSON.stringify(cs.to_dict())))
+	check(back != null and back.saved_unix > 0, "the save carries the real-time stamp")
+	check(FWConst.PROTOCOL_VERSION >= 60, "protocol bumped for the absence report")
+	var ok2 := true
+	for lang in ["fa", "en"]:
+		Loc.lang = lang
+		if Loc.t("msg_absence") == "msg_absence":
+			ok2 = false
+	Loc.lang = "fa"
+	check(ok2, "absence report text exists in Persian and English")
 
 
 func test_voyage() -> void:
