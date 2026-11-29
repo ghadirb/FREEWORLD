@@ -1200,6 +1200,8 @@ func wild_step(dt: float, exposed: Dictionary, in_mine: Dictionary = {}) -> Dict
 		gear_cache[name] = g
 		players.append({"name": name, "pos": exposed[name], "dmg": int(FWConst.GEAR_WEAPON_DAMAGE[int(g["weapon"])]), "range": float(FWConst.GEAR_WEAPON_RANGE[int(g["weapon"])]), "cd": float(FWConst.GEAR_WEAPON_CD[int(g["weapon"])]), "armor": float(FWConst.GEAR_ARMOR_REDUCE[int(g["armor"])])})
 	var sp := spawn_position()
+	wild.invasion = str(disaster["kind"]) == "invasion"
+	wild.space = FWConst.SPACE_CLIMATES.has(world.climate)
 	var res: Dictionary = wild.step(dt, players, Wild.is_night(world_time), Callable(self, "_wild_land"), Vector2(sp.x, sp.z), not creative, CharDanger.exposed(self))
 	CharDanger.apply(self, res["hurt_chars"], res["char_kills"])   # شخصیت‌ها هم هدف دشمن شبانه‌اند؛ می‌گریزند، پناه می‌گیرند یا می‌جنگند
 	res["hurt"].append_array(CharRaid.step(self, dt, players))   # شخصیت‌های دشمنِ بازیکن (جنگ علیه بازیکن)

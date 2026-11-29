@@ -15,6 +15,7 @@ const ServerMain = preload("res://scripts/server/server_main.gd")
 const LanDiscovery = preload("res://scripts/networking/lan_discovery.gd")
 const WorldSlots = preload("res://scripts/client/world_slots.gd")
 const Scenarios = preload("res://scripts/shared/scenarios.gd")
+const Voyage = preload("res://scripts/server/voyage.gd")
 
 var net: Node
 var client: Node
@@ -227,13 +228,18 @@ func _host_info_text() -> String:
 
 ## سفر سیاره‌ای: بستهٔ مسافر ذخیره می‌شود، جهان مقصد (در صورت نبودن ساخته می‌شود) باز می‌شود و پس از ورود تحویل می‌گردد.
 func _on_voyage_ready(dest: String, pack: Dictionary) -> void:
-	if not _local or _hosting or not FWConst.VOYAGE_DESTS.has(dest):
+	if not _local or _hosting or Voyage.dest_kind(dest) == "":
 		return
-	var sid := str(FWConst.VOYAGE_DESTS[dest])
 	var worlds := WorldSlots.load_worlds()
-	var w: Dictionary = WorldSlots.find_scenario_world(worlds, sid)
+	var rv: Dictionary = WorldSlots.resolve_voyage(worlds, dest, WorldSlots.current_id(worlds))
+	if str(rv["error"]) != "":
+		_show_menu(Loc.err(str(rv["error"])), true)
+		return
+	var w: Dictionary = rv["world"]
 	if w.is_empty():
-		var r: Dictionary = WorldSlots.add_world(worlds, WorldSlots.unique_name(worlds, Loc.t("planet_" + dest)), 0, false, sid)
+		# جهان آمادهٔ سیاره: Seed از تعریف سناریو می‌آید؛ سیارهٔ خالی Seed تصادفی می‌گیرد.
+		var seed_value := 0 if str(rv["scenario"]) != "" else randi_range(1, 2147483000)
+		var r: Dictionary = WorldSlots.add_world(worlds, WorldSlots.unique_name(worlds, Loc.t(str(rv["name_key"]))), seed_value, false, str(rv["scenario"]), str(rv["planet"]))
 		if not r["ok"]:
 			_show_menu(Loc.err(str(r["error"])), true)
 			return

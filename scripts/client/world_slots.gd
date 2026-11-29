@@ -6,6 +6,7 @@ const Settings = preload("res://scripts/client/settings.gd")
 const FWConst = preload("res://scripts/core/const.gd")
 const Scenarios = preload("res://scripts/shared/scenarios.gd")
 const Entitlements = preload("res://scripts/client/entitlements.gd")
+const Voyage = preload("res://scripts/server/voyage.gd")
 
 const BASE_DIR := "user://worlds"
 const LEGACY_DIR := "user://offline_world"
@@ -60,6 +61,55 @@ static func voyage_target_error(worlds: Array, scenario: String) -> String:
 	if worlds.size() >= MAX_WORLDS:
 		return "too_many_worlds"
 	return ""
+
+
+## مقصد سفر (docs/VOYAGE.md، docs/ROCKET_BUILD.md) را به جهان واقعی گره می‌زند.
+## خروجی: {error: "" یا کد خطا، world: جهان موجود (خالی = باید ساخته شود)، scenario، planet، name_key}.
+## «همین جهان نبودن» و سقف جهان‌ها پیش از پرداخت هزینهٔ پرتاب سنجیده می‌شود تا بار مسافر گم نشود.
+static func resolve_voyage(worlds: Array, dest: String, current_id: String) -> Dictionary:
+	var kind := Voyage.dest_kind(dest)
+	var res := {"error": "bad_request", "world": {}, "scenario": "", "planet": "", "name_key": ""}
+	if kind == "ready":
+		var sid := str(FWConst.VOYAGE_DESTS[dest])
+		var w: Dictionary = find_scenario_world(worlds, sid)
+		res["scenario"] = sid
+		res["name_key"] = "planet_" + dest
+		res["world"] = w
+		res["error"] = voyage_target_error(worlds, sid)
+		if res["error"] == "" and not w.is_empty() and str(w["id"]) == current_id:
+			res["error"] = "voyage_same"
+	elif kind == "planet":
+		var c := dest.trim_prefix(FWConst.VOYAGE_PLANET_PREFIX)
+		var want := "" if c == "temperate" else c
+		res["planet"] = want
+		res["name_key"] = FWConst.planet_key(c)
+		var found: Dictionary = {}
+		var here := false
+		for w in worlds:
+			if str(w.get("scenario", "")) == "" and str(w.get("planet", "")) == want:
+				if str(w["id"]) == current_id:
+					here = true
+				elif found.is_empty():
+					found = w
+		res["world"] = found
+		if not found.is_empty():
+			res["error"] = ""
+		elif here:
+			res["error"] = "voyage_same"
+		elif worlds.size() >= MAX_WORLDS:
+			res["error"] = "too_many_worlds"
+		else:
+			res["error"] = ""
+	elif kind == "world":
+		var w2: Dictionary = find(worlds, dest.trim_prefix(FWConst.VOYAGE_WORLD_PREFIX))
+		res["world"] = w2
+		if w2.is_empty():
+			res["error"] = "bad_request"
+		elif str(w2["id"]) == current_id:
+			res["error"] = "voyage_same"
+		else:
+			res["error"] = ""
+	return res
 
 
 static func _new_id(worlds: Array) -> String:

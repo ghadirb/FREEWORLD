@@ -12,6 +12,8 @@ var _spawn_acc := 0.0
 var _send_acc := 0.0
 var _atk_cd: Dictionary = {}         # نام بازیکن → ثانیهٔ باقی‌ماندهٔ استراحت ضربه
 var rng := RandomNumberGenerator.new()
+var invasion := false                # حادثهٔ «هجوم بیگانگان»: شب و روز، سریع‌تر و بیشتر (docs/SPACE_WAR.md)
+var space := false                   # اقلیم فضایی (ماه، مریخ): شب‌ها بیگانگان می‌آیند
 
 
 static func is_night(world_time: float) -> bool:
@@ -26,6 +28,7 @@ static func is_night(world_time: float) -> bool:
 ## خروجی: {"hurt": [{name, amount}], "kills": [{name, kind, money, drop}], "hurt_chars": [...], "char_kills": [{name, kind}], "changed": bool, "send": bool}
 func step(dt: float, players: Array, night: bool, land: Callable, center: Vector2, enabled: bool, chars: Array = []) -> Dictionary:
 	var out := {"hurt": [], "kills": [], "hurt_chars": [], "char_kills": [], "changed": false, "send": false}
+	night = night or invasion   # هجوم بیگانگان مستقل از ساعت است
 	if not enabled or players.is_empty():
 		if not mobs.is_empty():
 			mobs.clear()
@@ -47,7 +50,7 @@ func step(dt: float, players: Array, night: bool, land: Callable, center: Vector
 		i -= 1
 	# زایش
 	_spawn_acc += dt
-	if night and _spawn_acc >= FWConst.WILD_SPAWN_EVERY:
+	if night and _spawn_acc >= (FWConst.INVASION_SPAWN_EVERY if invasion else FWConst.WILD_SPAWN_EVERY):
 		_spawn_acc = 0.0
 		if _try_spawn(players, land, center):
 			out["changed"] = true
@@ -144,25 +147,34 @@ func _nearest_player(players: Array, p: Vector2) -> Dictionary:
 
 
 func _try_spawn(players: Array, land: Callable, center: Vector2) -> bool:
-	if mobs.size() >= FWConst.WILD_GLOBAL_MAX:
+	if mobs.size() >= (FWConst.INVASION_GLOBAL_MAX if invasion else FWConst.WILD_GLOBAL_MAX):
 		return false
 	var pl: Dictionary = players[rng.randi() % players.size()]
 	var around := 0
 	for m in mobs:
 		if (m["p"] as Vector2).distance_to(pl["pos"]) <= FWConst.WILD_DESPAWN_DIST:
 			around += 1
-	if around >= FWConst.WILD_PER_PLAYER:
+	if around >= (FWConst.INVASION_PER_PLAYER if invasion else FWConst.WILD_PER_PLAYER):
 		return false
 	var ang: float = rng.randf() * TAU
 	var dist: float = rng.randf_range(FWConst.WILD_SPAWN_MIN, FWConst.WILD_SPAWN_MAX)
 	var sp: Vector2 = (pl["pos"] as Vector2) + Vector2.from_angle(ang) * dist
 	if sp.distance_to(center) < FWConst.WILD_SAFE_RADIUS or not land.call(sp.x, sp.y):
 		return false
-	var kind := "ghoul" if rng.randf() < 0.35 else "wolf"
+	var kind := _pick_kind()
 	var spec: Dictionary = FWConst.WILD_KINDS[kind]
 	mobs.append({"id": _next_id, "kind": kind, "p": sp, "hp": int(spec["hp"]), "cd": 1.0})
 	_next_id += 1
 	return true
+
+
+## نوع دشمن زایش: هجوم = فقط بیگانه (گاهی غول)؛ اقلیم فضایی = بیگانه یا غول (گرگ نیست)؛ جاهای دیگر گرگ و غول.
+func _pick_kind() -> String:
+	if invasion:
+		return "alien" if rng.randf() < 0.85 else "ghoul"
+	if space:
+		return "alien" if rng.randf() < FWConst.SPACE_NIGHT_ALIEN_CHANCE else "ghoul"
+	return "ghoul" if rng.randf() < 0.35 else "wolf"
 
 
 ## قالب فشرده برای کلاینت: [[id, نوع، x، z، hp]]

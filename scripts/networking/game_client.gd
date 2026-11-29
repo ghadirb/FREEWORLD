@@ -434,6 +434,11 @@ func request_voyage(dest: String) -> void:
 		_tx("c2s_voyage", [dest])
 
 
+func request_rocket_build(x: int, z: int) -> void:
+	if is_logged_in:
+		_tx("c2s_rocket_build", [x, z])
+
+
 func send_voyage_arrive(pack: Dictionary) -> void:
 	if is_logged_in:
 		_tx("c2s_voyage_arrive", [pack])

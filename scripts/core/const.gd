@@ -1,7 +1,7 @@
 extends RefCounted
 ## ثابت‌های مشترک بین سرور و کلاینت.
 
-const PROTOCOL_VERSION := 61
+const PROTOCOL_VERSION := 62
 # ترافیک شبکه با DTLS رمز می‌شود (نسخهٔ ۴ به بعد). فقط برای عیب‌یابی خاموش شود.
 const USE_DTLS := true
 const DEFAULT_PORT := 7777
@@ -148,7 +148,7 @@ static func planet_key(climate: String) -> String:
 const CLIMATES := ["temperate", "winter", "desert", "moon", "fantasy", "war", "mars"]
 # حوادث طبیعی (فقط مدیران آغاز می‌کنند؛ موقت، ذخیره نمی‌شوند، در گزارش مدیریتی ثبت می‌شوند).
 # طوفان: بیرون از ساختمان انرژی دو برابر سریع‌تر تمام می‌شود و مزارع ۵۰٪ سریع‌تر محصول می‌دهند. زلزله: فقط لرزش (بدون خسارت به دارایی).
-const DISASTERS := {"storm": 60.0, "quake": 10.0}
+const DISASTERS := {"storm": 60.0, "quake": 10.0, "invasion": 120.0}
 const DISASTER_COOLDOWN := 30.0
 const STORM_ENERGY_MULT := 2.0
 const STORM_FARM_MULT := 1.5
@@ -604,7 +604,15 @@ const WILD_KINDS := {
 	"skeleton": {"hp": 4, "speed": 2.8, "dmg": 8.0, "cd": 1.4, "reach": 1.4, "money": 12, "drop": "coal", "drop_chance": 0.3},
 	"warden": {"hp": 14, "speed": 2.3, "dmg": 14.0, "cd": 1.8, "reach": 1.8, "money": 120, "drop": "gold", "drop_chance": 1.0},
 	"ghoul": {"hp": 6, "speed": 2.3, "dmg": 11.0, "cd": 1.6, "reach": 1.5, "money": 18, "drop": "iron", "drop_chance": 0.3},
+	"alien": {"hp": 5, "speed": 3.2, "dmg": 9.0, "cd": 1.3, "reach": 1.6, "money": 30, "drop": "iron", "drop_chance": 0.4},
 }
+# جنگ فضایی (docs/SPACE_WAR.md): «هجوم بیگانگان» حادثهٔ مدیر است و در هر جهان غیرخلاقانه (زمین، سیارهٔ ساختنی، جهان آماده) کار می‌کند؛
+# روی ماه و مریخ بیگانگان شب‌ها هم خودبه‌خود می‌آیند. شخصیت‌های مستقل با همان منطق دشمن شبانه فرار، پناه یا دفاع می‌کنند.
+const SPACE_CLIMATES := ["moon", "mars"]
+const INVASION_SPAWN_EVERY := 2.5
+const INVASION_PER_PLAYER := 4
+const INVASION_GLOBAL_MAX := 18
+const SPACE_NIGHT_ALIEN_CHANCE := 0.5
 # سیاه‌چال‌های معدن: نگهبانان همیشگی (بی‌ارتباط با شب و روز)، نگهبان گنج‌ها و یک «نگهبان بزرگ» در عمیق‌ترین نقطه.
 const CAVE_MOBS := 6                 # اسکلت‌های پراکنده (علاوه بر نگهبان صندوق‌ها و نگهبان بزرگ)
 const CAVE_MIN_DEPTH := 4            # حداقل فاصلهٔ مسیر از ورودی برای زایش (ورودی امن است)
@@ -650,3 +658,13 @@ const VOYAGE_ORDER := ["earth", "moon", "mars", "fantasy", "war"]
 const VOYAGE_COST := {"iron": 4, "coal": 6}
 const VOYAGE_FEE := 300
 const VOYAGE_DONE_KEEP := 20
+# موشک ساختنی (docs/ROCKET_BUILD.md): هر مدیر در هر جهان (هر سیاره، جهان آماده یا جهان ساختهٔ خودش) می‌تواند موشک بسازد.
+# مقصدهای تازهٔ سفر: «planet:<اقلیم>» = جهان خالی آن سیاره (در صورت نبودن ساخته می‌شود)، «world:<شناسه>» = یکی از جهان‌های خود بازیکن.
+const ROCKET_BUILD_COST := {"brick": 10, "iron": 8, "glass": 8, "coal": 4, "gold": 1}
+const ROCKET_BUILD_FEE := 150
+const ROCKET_MAX := 8
+const ROCKET_GAP := 12.0
+const ROCKET_BUILD_REACH := 12.0   # فاصلهٔ افقی بازیکن تا مرکز جای ساخت
+const ROCKET_BUILD_BLOCKS := 170   # حداکثر بلوکی که یک موشک (با سکو و خاک‌ریزی) به سقف جهان اضافه می‌کند
+const VOYAGE_PLANET_PREFIX := "planet:"
+const VOYAGE_WORLD_PREFIX := "world:"

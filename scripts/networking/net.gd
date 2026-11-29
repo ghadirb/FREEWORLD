@@ -273,6 +273,12 @@ func c2s_voyage(dest: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func c2s_rocket_build(x: int, z: int) -> void:
+	if server:
+		server.on_rocket_build(multiplayer.get_remote_sender_id(), x, z)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func c2s_voyage_arrive(pack: Dictionary) -> void:
 	if server:
 		server.on_voyage_arrive(multiplayer.get_remote_sender_id(), pack)

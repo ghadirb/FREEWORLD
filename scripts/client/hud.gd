@@ -2812,27 +2812,78 @@ func _build_admin_panel() -> void:
 	v.add_child(close)
 
 
+var _space_box: VBoxContainer
+
+
 func _build_space_panel() -> void:
 	_space_panel = _panel(0.5, 0.5)
 	_space_panel.visible = false
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	v.custom_minimum_size = Vector2(520, 0)
-	_space_panel.add_child(v)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(540, 600)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_space_panel.add_child(sc)
+	_space_box = VBoxContainer.new()
+	_space_box.add_theme_constant_override("separation", 10)
+	_space_box.custom_minimum_size = Vector2(500, 0)
+	sc.add_child(_space_box)
+	_space_panel.visibility_changed.connect(func():
+		if _space_panel.visible:
+			_refresh_space_panel())
+	_refresh_space_panel()
+
+
+## پنل فضا هر بار باز شدن بازسازی می‌شود تا فهرست جهان‌های بازیکن همیشه تازه باشد.
+## ۱) جهان‌های آمادهٔ سیاره‌ها ۲) سیارهٔ خالی برای هر اقلیم ۳) جهان‌های خود بازیکن ۴) ساخت موشک در همین جهان (docs/ROCKET_BUILD.md).
+func _refresh_space_panel() -> void:
+	if _space_box == null:
+		return
+	for ch in _space_box.get_children():
+		ch.queue_free()
+	var v := _space_box
 	v.add_child(_label(Loc.t("voyage_title"), 30, Color("c8f08a")))
 	var hint := _label(Loc.t("voyage_hint"), 18, Color("e8c870"))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(hint)
 	for dest in FWConst.VOYAGE_ORDER:
-		var vb := UiTheme.button("🚀 " + Loc.t("planet_" + str(dest)), Vector2(0, 60))
-		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		vb.pressed.connect(func():
-			_space_panel.visible = false
-			_request_voyage(str(dest)))
-		v.add_child(vb)
+		v.add_child(_voyage_button("🚀 " + Loc.t("planet_" + str(dest)), str(dest)))
+	v.add_child(_label(Loc.t("space_planets_title"), 22, Color("c8f08a")))
+	for c in FWConst.CLIMATES:
+		v.add_child(_voyage_button("🪐 " + Loc.t(FWConst.planet_key(str(c))), FWConst.VOYAGE_PLANET_PREFIX + str(c)))
+	var worlds := WorldSlots.load_worlds()
+	var cur := WorldSlots.current_id(worlds)
+	if worlds.size() > 1:
+		v.add_child(_label(Loc.t("space_worlds_title"), 22, Color("c8f08a")))
+		for w in worlds:
+			if str(w["id"]) != cur:
+				v.add_child(_voyage_button("🌍 " + str(w["name"]), FWConst.VOYAGE_WORLD_PREFIX + str(w["id"])))
+	v.add_child(_label(Loc.t("space_build_title"), 22, Color("c8f08a")))
+	var bh := _label(Loc.t("space_build_hint"), 18, Color("e8c870"))
+	bh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(bh)
+	var bb := UiTheme.button("🔨 " + Loc.t("space_build_btn"), Vector2(0, 60))
+	bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bb.pressed.connect(func():
+		_space_panel.visible = false
+		_request_rocket_build())
+	v.add_child(bb)
 	var close := UiTheme.button(Loc.t("back"), Vector2(0, 56))
 	close.pressed.connect(func(): _space_panel.visible = false)
 	v.add_child(close)
+
+
+func _voyage_button(text: String, dest: String) -> Button:
+	var vb := UiTheme.button(text, Vector2(0, 60))
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.pressed.connect(func():
+		_space_panel.visible = false
+		_request_voyage(dest))
+	return vb
+
+
+## موشک شش بلوک جلوی بازیکن ساخته می‌شود تا خود بازیکن داخل بدنه نماند.
+func _request_rocket_build() -> void:
+	var fwd := Vector2(sin(view.my_yaw), cos(view.my_yaw)) * 6.0
+	client.request_rocket_build(int(floor(view.my_pos.x + fwd.x)), int(floor(view.my_pos.z + fwd.y)))
 
 
 func _build_menu_panel() -> void:
@@ -2876,7 +2927,8 @@ func _build_menu_panel() -> void:
 
 ## سفر سیاره‌ای: پیش از پرداخت هزینه، وجود/ساخت‌پذیری جهان مقصد بررسی می‌شود تا بار مسافر گم نشود.
 func _request_voyage(dest: String) -> void:
-	var err := WorldSlots.voyage_target_error(WorldSlots.load_worlds(), str(FWConst.VOYAGE_DESTS.get(dest, "")))
+	var worlds := WorldSlots.load_worlds()
+	var err := str(WorldSlots.resolve_voyage(worlds, dest, WorldSlots.current_id(worlds))["error"])
 	if err != "":
 		Sfx.play(self, "error")
 		toast(Loc.err(err), Color("ff9a8a"))
@@ -3083,6 +3135,9 @@ func _on_notice(code: String, args: Dictionary) -> void:
 		"voyage_arrived":
 			Sfx.play(self, "coin")
 			toast(Loc.t("msg_voyage_arrived"), Color("8fd8ff"))
+		"rocket_built":
+			Sfx.play(self, "coin")
+			toast(Loc.t("msg_rocket_built"), Color("8fd8ff"))
 		"rested":
 			Sfx.play(self, "coin")
 			toast(Loc.t("msg_rested"), Color("c8f08a"))

@@ -298,6 +298,25 @@ static func _level_group(out: Array, start: int, cx: int, cz: int, hw: int, hd: 
 		out[i].append_array([cx, cz, hw, hd])
 
 
+## ستون‌های یک موشک به مرکز (rx, rz): بدنهٔ آجری ۳×۳ و ۹ بلوکی، چهار باله، دماغهٔ شیشه‌ای و چراغ بالا (هم‌تراز روی یک گروه تراز).
+## with_pad: سکوی سنگی کوچک با چهار چراغ دور موشک (برای موشک ساختنی در هر جهان)؛ hw نیم‌عرض گروه تراز.
+static func rocket_columns(rx: int, rz: int, hw: int = 5, with_pad: bool = false) -> Array:
+	var out: Array = []
+	if with_pad:
+		_ring(out, rx, rz, 3, 0, 1, "stone")
+		for c in [Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3), Vector2i(3, 3)]:
+			_col(out, rx + c.x, rz + c.y, 1, 1, "lamp")
+	_ring(out, rx, rz, 1, 0, 9, "brick")
+	for c in [Vector2i(-2, -2), Vector2i(2, -2), Vector2i(-2, 2), Vector2i(2, 2)]:
+		_col(out, rx + c.x, rz + c.y, 0, 3, "stone")
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			_col(out, rx + dx, rz + dz, 9, 1, "glass")
+	_col(out, rx, rz, 10, 1, "lamp")
+	_level_group(out, 0, rx, rz, hw, hw)
+	return out
+
+
 ## ستون‌های یک سازه. rng برای سازه‌های ویرانه‌ای (شکستگی) از Seed جهان می‌آید تا قطعی بماند.
 static func structure(kind: String, rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
@@ -648,16 +667,7 @@ static func structure(kind: String, rng: RandomNumberGenerator) -> Array:
 			_level_group(out, 0, px, pz, 5, 5)
 		"rocket":
 			# موشک: بدنهٔ آجری ۳×۳ روی سکوی فرود، چهار باله، دماغهٔ شیشه‌ای و چراغ (جهان فضایی)
-			var rx := CENTER + 28
-			var rz := CENTER + 12
-			_ring(out, rx, rz, 1, 0, 9, "brick")
-			for c in [Vector2i(-2, -2), Vector2i(2, -2), Vector2i(-2, 2), Vector2i(2, 2)]:
-				_col(out, rx + c.x, rz + c.y, 0, 3, "stone")
-			for dx in range(-1, 2):
-				for dz in range(-1, 2):
-					_col(out, rx + dx, rz + dz, 9, 1, "glass")
-			_col(out, rx, rz, 10, 1, "lamp")
-			_level_group(out, 0, rx, rz, 5, 5)
+			out.append_array(rocket_columns(CENTER + 28, CENTER + 12))
 		"habitat_dome":
 			# زیستگاه: گنبد شیشه‌ای بزرگ با درگاه و چراغ داخل؛ داخلش جا برای باغ و خانه است (جهان فضایی)
 			_dome(out, CENTER - 30, CENTER + 6, [8, 8, 7, 6, 5, 4, 3, 2], "glass", true)

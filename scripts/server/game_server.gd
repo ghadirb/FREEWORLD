@@ -13,6 +13,7 @@ const Family = preload("res://scripts/server/family.gd")
 const Attractions = preload("res://scripts/server/attractions.gd")
 const SpeciesBook = preload("res://scripts/server/species_book.gd")
 const Voyage = preload("res://scripts/server/voyage.gd")
+const RocketBuild = preload("res://scripts/server/rocket_build.gd")
 const CharAI = preload("res://scripts/server/char_ai.gd")
 const CharAbsence = preload("res://scripts/server/char_absence.gd")
 const CharCreator = preload("res://scripts/server/char_creator.gd")
@@ -37,7 +38,7 @@ const LOCAL_PID := 1
 const LOCAL_METHODS := [
 	"c2s_login", "c2s_move", "c2s_place", "c2s_remove", "c2s_collect",
 	"c2s_chat", "c2s_set_role", "c2s_get_audit", "c2s_job", "c2s_set_world", "c2s_enter", "c2s_leave",
-	"c2s_place_block", "c2s_remove_block", "c2s_paint_block", "c2s_build_region", "c2s_paste", "c2s_bp_save", "c2s_bp_op", "c2s_arena_create", "c2s_arena_edit", "c2s_arena_import", "c2s_arena_op", "c2s_civ", "c2s_undo", "c2s_gather", "c2s_dig", "c2s_fill", "c2s_craft", "c2s_trade", "c2s_offer", "c2s_offer_answer", "c2s_npc", "c2s_npc_sell", "c2s_npc_family", "c2s_ride_upgrade", "c2s_feed_animal", "c2s_species_book", "c2s_voyage", "c2s_voyage_arrive", "c2s_ai_spawn", "c2s_ai_creator", "c2s_ai_watch", "c2s_npc_buy", "c2s_furn_place", "c2s_furn_remove", "c2s_minigame_start", "c2s_race_start", "c2s_grace", "c2s_boat", "c2s_horse", "c2s_car", "c2s_fish", "c2s_disaster", "c2s_god",
+	"c2s_place_block", "c2s_remove_block", "c2s_paint_block", "c2s_build_region", "c2s_paste", "c2s_bp_save", "c2s_bp_op", "c2s_arena_create", "c2s_arena_edit", "c2s_arena_import", "c2s_arena_op", "c2s_civ", "c2s_undo", "c2s_gather", "c2s_dig", "c2s_fill", "c2s_craft", "c2s_trade", "c2s_offer", "c2s_offer_answer", "c2s_npc", "c2s_npc_sell", "c2s_npc_family", "c2s_ride_upgrade", "c2s_feed_animal", "c2s_species_book", "c2s_voyage", "c2s_voyage_arrive", "c2s_rocket_build", "c2s_ai_spawn", "c2s_ai_creator", "c2s_ai_watch", "c2s_npc_buy", "c2s_furn_place", "c2s_furn_remove", "c2s_minigame_start", "c2s_race_start", "c2s_grace", "c2s_boat", "c2s_horse", "c2s_car", "c2s_fish", "c2s_disaster", "c2s_god",
 	"c2s_mine_enter", "c2s_mine_leave", "c2s_mine_gather", "c2s_book", "c2s_quest",
 ]
 
@@ -2072,6 +2073,38 @@ func on_voyage(pid: int, dest: String) -> void:
 	_push_inv(pid, p["name"])
 	_dirty = true
 	_send(pid, "s2c_voyage_ready", {"dest": res["dest"], "pack": res["pack"]})
+
+
+## موشک ساختنی (docs/ROCKET_BUILD.md): مدیر نزدیک جای ساخت می‌ایستد؛ سرور جا، مواد و پول را می‌سنجد، بلوک‌ها را همه‌جا پخش می‌کند.
+func on_rocket_build(pid: int, x: int, z: int) -> void:
+	var p := _player_of(pid)
+	if p.is_empty() or _indoors(p):
+		return
+	if not _allow_action(p):
+		_notice(pid, "rate_limited")
+		return
+	var pos: Vector3 = p["pos"]
+	if Vector2(pos.x, pos.z).distance_to(Vector2(float(x) + 0.5, float(z) + 0.5)) > FWConst.ROCKET_BUILD_REACH:
+		_notice(pid, "too_far")
+		return
+	var res: Dictionary = RocketBuild.build(cs, p["name"], x, z)
+	if not res["ok"]:
+		_notice(pid, str(res["error"]))
+		return
+	var flat := PackedInt32Array()
+	for ch in res["blocks"]:
+		var v: Vector3i = ch[0]
+		flat.append_array(PackedInt32Array([v.x, v.y, v.z, int(ch[1]), int(ch[2])]))
+		if flat.size() >= FWConst.BLOCK_SEND_BATCH * 5:
+			_broadcast("s2c_blocks", flat)
+			flat = PackedInt32Array()
+	if flat.size() > 0:
+		_broadcast("s2c_blocks", flat)
+	_broadcast("s2c_world", cs.world_public())
+	_push_inv(pid, p["name"])
+	_send(pid, "s2c_money", cs.money_of(p["name"]))
+	_notice(pid, "rocket_built")
+	_dirty = true
 
 
 ## ورود به جهان مقصد: بستهٔ مسافر یک‌بار پذیرفته می‌شود.

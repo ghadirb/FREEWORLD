@@ -17,6 +17,7 @@ const Mine = preload("res://scripts/shared/mine.gd")
 const Boat = preload("res://scripts/shared/boat.gd")
 const RailNetwork = preload("res://scripts/shared/rail_network.gd")
 const Scenarios = preload("res://scripts/shared/scenarios.gd")
+const RocketBuildT = preload("res://scripts/server/rocket_build.gd")
 const ScenarioApply = preload("res://scripts/server/scenario_apply.gd")
 const Entitlements = preload("res://scripts/client/entitlements.gd")
 const Loc = preload("res://scripts/client/loc.gd")
@@ -99,6 +100,8 @@ func _init() -> void:
 	test_world_rules()
 	test_capacity_scale()
 	test_voyage()
+	test_rocket_build()
+	test_space_war()
 	test_absence_simulation()
 	test_rocket()
 	test_character_not_blocked_by_villagers()
@@ -2955,6 +2958,195 @@ func test_absence_simulation() -> void:
 			ok2 = false
 	Loc.lang = "fa"
 	check(ok2, "absence report text exists in Persian and English")
+
+
+func _find_rocket_site(cs, role: String) -> Vector2i:
+	for gz in range(40, 600, 7):
+		for gx in range(40, 600, 7):
+			if cs.rockets.size() == 0 and RocketBuildT.site_error(cs, role, gx, gz) == "":
+				return Vector2i(gx, gz)
+	return Vector2i(-1, -1)
+
+
+func test_rocket_build() -> void:
+	print("[rocket build]")
+	check(FWConst.PROTOCOL_VERSION >= 62, "protocol bumped for the buildable rocket")
+	var cols: Array = Scenarios.rocket_columns(100, 100, 3, true)
+	var has_lamp := false
+	var has_pad := false
+	for c in cols:
+		if int(c[0]) == 100 and int(c[1]) == 100 and int(c[2]) == 10 and str(c[4]) == "lamp":
+			has_lamp = true
+		if int(c[0]) == 103 and int(c[1]) == 100 and str(c[4]) == "stone":
+			has_pad = true
+	check(has_lamp and has_pad, "rocket columns hold the nose lamp and the small landing pad")
+	check(Scenarios.rocket_columns(100, 100).size() < cols.size(), "the pad is optional")
+	var cs = CityState.new(7001)
+	_login(cs, "mortal")
+	cs.provision_admin("pilot", "secret-secret-1", FWConst.ROLE_WORLD_ADMIN)
+	var site: Vector2i = _find_rocket_site(cs, FWConst.ROLE_WORLD_ADMIN)
+	check(site.x >= 0, "a flat dry site for a rocket exists")
+	var acc: Dictionary = cs.accounts["pilot"]
+	acc["inv"] = {}
+	acc["money"] = 0
+	check(RocketBuildT.build(cs, "mortal", site.x, site.y)["error"] == "forbidden", "only admins build rockets")
+	check(RocketBuildT.build(cs, "pilot", site.x, site.y)["error"] == "no_items", "a rocket needs materials")
+	acc["inv"] = FWConst.ROCKET_BUILD_COST.duplicate()
+	acc["inv"]["wood"] = 5
+	check(RocketBuildT.build(cs, "pilot", site.x, site.y)["error"] == "no_money", "a rocket needs the fee")
+	acc["money"] = FWConst.ROCKET_BUILD_FEE + 40
+	var before: int = cs.blocks.size()
+	var res: Dictionary = RocketBuildT.build(cs, "pilot", site.x, site.y)
+	check(res["ok"] and cs.rockets.has([site.x, site.y]), "the rocket is built and registered")
+	check(cs.blocks.size() - before >= RocketBuildT.MIN_PLACED and cs.blocks.size() - before <= FWConst.ROCKET_BUILD_BLOCKS, "the rocket adds a bounded number of blocks (%d)" % (cs.blocks.size() - before))
+	check(int(acc["money"]) == 40 and int(acc["inv"]["iron"]) == 0 and int(acc["inv"]["wood"]) == 5, "cost and fee are taken, other items stay")
+	var lamp_found := false
+	for ry in range(0, 60):
+		var b: Variant = cs.blocks.get(Vector3i(site.x, ry, site.y), null)
+		if b != null and str(b[0]) == "lamp":
+			lamp_found = true
+	check(lamp_found, "the nose lamp stands on top of the new rocket")
+	check((res["blocks"] as Array).size() >= RocketBuildT.MIN_PLACED, "the result carries the new blocks for broadcast")
+	acc["inv"] = FWConst.ROCKET_BUILD_COST.duplicate()
+	acc["money"] = 1000
+	check(RocketBuildT.build(cs, "pilot", site.x + 4, site.y)["error"] == "rocket_too_close", "rockets keep their distance")
+	var wet := Vector2i(-1, -1)
+	for wz in range(20, 620, 5):
+		for wx in range(20, 620, 5):
+			if wet.x < 0 and cs.world.height_at(float(wx) + 0.5, float(wz) + 0.5) < 0.2:
+				wet = Vector2i(wx, wz)
+	var blocks_before: int = cs.blocks.size()
+	var wet_res: Dictionary = RocketBuildT.build(cs, "pilot", wet.x, wet.y)
+	check(wet.x >= 0 and str(wet_res.get("error", "")) == "rocket_bad_ground" and cs.rockets.size() == 1 and cs.blocks.size() == blocks_before, "water refuses and builds nothing")
+	var again = CityState.from_dict(JSON.parse_string(JSON.stringify(cs.to_dict())))
+	check(again != null and again.rockets.has([site.x, site.y]), "the built rocket survives save and load")
+	# جهان خلاقانه: رایگان
+	var cc = CityState.new(7002)
+	cc.creative = true
+	cc.provision_admin("maker", "secret-secret-1", FWConst.ROLE_WORLD_ADMIN)
+	var csite: Vector2i = _find_rocket_site(cc, FWConst.ROLE_WORLD_ADMIN)
+	cc.accounts["maker"]["inv"] = {}
+	cc.accounts["maker"]["money"] = 0
+	check(csite.x >= 0 and RocketBuildT.build(cc, "maker", csite.x, csite.y)["ok"], "creative worlds build rockets for free")
+	# سقف شمار موشک
+	var capped = CityState.new(7003)
+	capped.creative = true
+	capped.provision_admin("maker", "secret-secret-1", FWConst.ROLE_WORLD_ADMIN)
+	for i in range(FWConst.ROCKET_MAX):
+		capped.rockets.append([i * 100, 5000])
+	check(RocketBuildT.build(capped, "maker", 60, 60)["error"] == "rocket_limit", "the rocket count is capped")
+	# مقصدهای تازهٔ سفر
+	const Voy = preload("res://scripts/server/voyage.gd")
+	check(Voy.dest_kind("moon") == "ready" and Voy.dest_kind("planet:mars") == "planet" and Voy.dest_kind("world:w3") == "world", "destination kinds are recognised")
+	check(Voy.dest_kind("planet:pluto") == "" and Voy.dest_kind("world:") == "" and Voy.dest_kind("world:../x") == "" and Voy.dest_kind("world:" + "a".repeat(40)) == "" and Voy.dest_kind("x") == "", "bad destinations are refused")
+	var v = CityState.new(7004)
+	v.provision_admin("pilot", "secret-secret-1", FWConst.ROLE_WORLD_ADMIN)
+	v.creative = true
+	check(Voy.depart(v, "pilot", "planet:mars")["ok"], "a blank planet is a valid destination from any world")
+	check(Voy.depart(v, "pilot", "world:w2")["ok"], "one of the player's own worlds is a valid destination")
+	check(Voy.depart(v, "pilot", "planet:pluto")["error"] == "bad_request", "unknown planets are refused by the server")
+	v.scenario = "space_colony"
+	check(Voy.depart(v, "pilot", "moon")["error"] == "voyage_same", "the ready world you are in is still refused")
+	check(Voy.depart(v, "pilot", "planet:moon")["ok"], "a blank moon is a different world from the moon base")
+	# گره‌زدن مقصد به جهان‌های واقعی در کلاینت
+	var worlds: Array = []
+	WorldSlots.add_world(worlds, "Home", 11)
+	WorldSlots.add_world(worlds, "Red", 12, false, "", "mars")
+	var cur: String = str(worlds[0]["id"])
+	var r1: Dictionary = WorldSlots.resolve_voyage(worlds, "planet:mars", cur)
+	check(r1["error"] == "" and str((r1["world"] as Dictionary).get("name", "")) == "Red", "a blank-planet trip finds the player's world of that planet")
+	var r2: Dictionary = WorldSlots.resolve_voyage(worlds, "planet:moon", cur)
+	check(r2["error"] == "" and (r2["world"] as Dictionary).is_empty() and r2["planet"] == "moon", "a missing planet is created on arrival")
+	check(WorldSlots.resolve_voyage(worlds, "planet:temperate", cur)["error"] == "voyage_same", "the world you are in is refused before paying")
+	check(WorldSlots.resolve_voyage(worlds, "world:" + str(worlds[1]["id"]), cur)["error"] == "", "own worlds resolve")
+	check(WorldSlots.resolve_voyage(worlds, "world:" + cur, cur)["error"] == "voyage_same", "own current world is refused")
+	check(WorldSlots.resolve_voyage(worlds, "world:w99", cur)["error"] == "bad_request", "unknown own world is refused")
+	var full: Array = []
+	for i in range(WorldSlots.MAX_WORLDS):
+		WorldSlots.add_world(full, "W%d" % i, i + 1)
+	check(WorldSlots.resolve_voyage(full, "planet:moon", str(full[0]["id"]))["error"] == "too_many_worlds", "a full world list refuses a new planet before paying")
+	var texts_ok := true
+	for lang in ["fa", "en"]:
+		Loc.lang = lang
+		for k in ["space_planets_title", "space_worlds_title", "space_build_title", "space_build_hint", "space_build_btn", "msg_rocket_built", "err_rocket_bad_ground", "err_rocket_limit", "err_rocket_too_close", "disaster_invasion", "msg_disaster_invasion"]:
+			if Loc.t(k) == k:
+				texts_ok = false
+	Loc.lang = "fa"
+	check(texts_ok, "rocket build and invasion texts exist in Persian and English")
+
+
+func test_space_war() -> void:
+	print("[space war]")
+	var Wild = load("res://scripts/server/wild.gd")
+	var land := func(_x: float, _z: float) -> bool: return true
+	var pl := {"name": "hero", "pos": Vector2(300, 300), "dmg": 1, "range": 2.0, "cd": 1.0, "armor": 1.0}
+	check(FWConst.WILD_KINDS.has("alien") and FWConst.DISASTERS.has("invasion"), "aliens and the invasion event exist")
+	var kinds := {}
+	var inv = Wild.new()
+	inv.rng.seed = 5
+	inv.invasion = true
+	for i in range(60):
+		inv.step(3.0, [pl], false, land, Vector2(0, 0), true)
+		for m in inv.mobs:
+			kinds[str(m["kind"])] = true
+	check(kinds.has("alien") and not kinds.has("wolf"), "an invasion brings aliens by day and no wolves")
+	check(inv.mobs.size() <= FWConst.INVASION_GLOBAL_MAX, "the invasion is capped")
+	var calm = Wild.new()
+	calm.rng.seed = 5
+	var calm_kinds := {}
+	for i in range(60):
+		calm.step(6.0, [pl], false, land, Vector2(0, 0), true)
+		for m in calm.mobs:
+			calm_kinds[str(m["kind"])] = true
+	check(calm_kinds.is_empty(), "no invasion and daylight means no enemies")
+	var moon = Wild.new()
+	moon.rng.seed = 9
+	moon.space = true
+	var moon_kinds := {}
+	for i in range(120):
+		moon.step(6.0, [pl], true, land, Vector2(0, 0), true)
+		for m in moon.mobs:
+			moon_kinds[str(m["kind"])] = true
+	check(moon_kinds.has("alien") and not moon_kinds.has("wolf"), "space nights bring aliens instead of wolves")
+	var earth = Wild.new()
+	earth.rng.seed = 9
+	var earth_kinds := {}
+	for i in range(120):
+		earth.step(6.0, [pl], true, land, Vector2(0, 0), true)
+		for m in earth.mobs:
+			earth_kinds[str(m["kind"])] = true
+	check(not earth_kinds.has("alien"), "earth nights stay with wolves and ghouls")
+	var ended = Wild.new()
+	ended.rng.seed = 5
+	ended.invasion = true
+	for i in range(30):
+		ended.step(3.0, [pl], false, land, Vector2(0, 0), true)
+	ended.invasion = false
+	ended.step(1.0, [pl], false, land, Vector2(0, 0), true)
+	check(ended.mobs.is_empty(), "aliens leave when the invasion ends")
+	var off = Wild.new()
+	off.rng.seed = 5
+	off.invasion = true
+	off.step(30.0, [pl], false, land, Vector2(0, 0), false)
+	check(off.mobs.is_empty(), "creative worlds stay free of aliens")
+	var cs = CityState.new(7101)
+	cs.provision_admin("boss", "secret-secret-1", FWConst.ROLE_WORLD_ADMIN)
+	check(cs.start_disaster("boss", "invasion")["ok"], "the admin can start an invasion in any world")
+	var exposed := {"boss": Vector2(300, 300)}
+	cs.accounts["boss"]["pos"] = [300.0, 0.0, 300.0]
+	for i in range(40):
+		cs.wild_step(3.0, exposed)
+	var alien_seen := false
+	for m in cs.wild.mobs:
+		if str(m["kind"]) == "alien":
+			alien_seen = true
+	check(cs.wild.invasion and alien_seen, "the world state turns the disaster into alien spawns")
+	cs.disaster = {"kind": "", "t": 0.0}
+	cs.wild_step(1.0, exposed)
+	check(not cs.wild.invasion, "the invasion flag follows the disaster")
+	cs.world.climate = "moon"
+	cs.wild_step(1.0, exposed)
+	check(cs.wild.space, "moon and mars count as space climates")
 
 
 func test_rocket() -> void:

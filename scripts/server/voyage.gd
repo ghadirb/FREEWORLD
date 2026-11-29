@@ -14,6 +14,26 @@ static func scenario_of(dest: String) -> String:
 	return str(FWConst.VOYAGE_DESTS.get(dest, ""))
 
 
+## نوع مقصد: "ready" (جهان آمادهٔ یکی از سیاره‌ها)، "planet" (جهان خالی با اقلیم «planet:<اقلیم>»)،
+## "world" (یکی از جهان‌های خود بازیکن «world:<شناسه>»)؛ نامعتبر = "".
+static func dest_kind(dest: String) -> String:
+	if FWConst.VOYAGE_DESTS.has(dest):
+		return "ready"
+	if dest.begins_with(FWConst.VOYAGE_PLANET_PREFIX):
+		return "planet" if FWConst.CLIMATES.has(dest.trim_prefix(FWConst.VOYAGE_PLANET_PREFIX)) else ""
+	if dest.begins_with(FWConst.VOYAGE_WORLD_PREFIX):
+		var id := dest.trim_prefix(FWConst.VOYAGE_WORLD_PREFIX)
+		if id.is_empty() or id.length() > 32:
+			return ""
+		for i in id.length():
+			var ch := id.unicode_at(i)
+			var ok := (ch >= 48 and ch <= 57) or (ch >= 97 and ch <= 122) or (ch >= 65 and ch <= 90) or ch == 45 or ch == 95
+			if not ok:
+				return ""
+		return "world"
+	return ""
+
+
 ## بسته را از روی داده‌های نامطمئن (از کلاینت) پاک‌سازی می‌کند؛ نامعتبر = {}.
 static func clean_pack(raw: Variant) -> Dictionary:
 	if not (raw is Dictionary):
@@ -56,9 +76,11 @@ static func depart(cs, actor: String, dest: String) -> Dictionary:
 		return {"ok": false, "error": "bad_request"}
 	if not FWConst.is_admin(cs.role_of(actor)):
 		return {"ok": false, "error": "forbidden"}
-	if not FWConst.VOYAGE_DESTS.has(dest):
+	var kind := dest_kind(dest)
+	if kind == "":
 		return {"ok": false, "error": "bad_request"}
-	if scenario_of(dest) == str(cs.scenario):
+	# «همین جهان نبودن» برای جهان آماده را سرور می‌داند؛ برای سیارهٔ خالی و جهان‌های بازیکن کلاینت (که فهرست جهان‌ها را دارد) پیش از پرداخت می‌سنجد.
+	if kind == "ready" and scenario_of(dest) == str(cs.scenario):
 		return {"ok": false, "error": "voyage_same"}
 	var acc: Dictionary = cs.accounts[actor]
 	if not cs.creative:

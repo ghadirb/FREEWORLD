@@ -2001,6 +2001,12 @@ func _sync_wild() -> void:
 		sk.add_box(Vector3(0, 0.9, 0), Vector3(0.45, 1.1, 0.3), Color("d8d4c4"))
 		sk.add_box(Vector3(0, 1.7, 0), Vector3(0.45, 0.45, 0.45), Color("ece8da"))
 		_wild_meshes["skeleton"] = sk.build()
+		var al := MeshBuilder.new()   # بیگانه: بدن سبز باریک، سر درشت و چشم‌های سیاه
+		al.add_box(Vector3(0, 0.8, 0), Vector3(0.5, 0.9, 0.35), Color("5fd3a0"))
+		al.add_box(Vector3(0, 1.55, 0), Vector3(0.8, 0.7, 0.7), Color("7be8b8"))
+		al.add_box(Vector3(-0.2, 1.6, 0.36), Vector3(0.2, 0.14, 0.05), Color("101820"))
+		al.add_box(Vector3(0.2, 1.6, 0.36), Vector3(0.2, 0.14, 0.05), Color("101820"))
+		_wild_meshes["alien"] = al.build()
 		var wd := MeshBuilder.new()   # نگهبان بزرگ: غول سنگی با چشم سرخ
 		wd.add_box(Vector3(0, 1.4, 0), Vector3(1.6, 2.2, 1.0), Color("4a4f5c"))
 		wd.add_box(Vector3(0, 2.9, 0), Vector3(1.0, 0.9, 0.9), Color("353944"))
@@ -2119,7 +2125,9 @@ func _update_disaster(dt: float) -> void:
 	_flash = maxf(0.0, _flash - dt * 4.0)
 	if kind == "storm" and randf() < dt * 0.3:
 		_flash = 1.0
-	cam.shake = 0.12 if kind == "quake" else 0.0
+	if kind == "invasion" and randf() < dt * 0.15:
+		_flash = 0.5   # برق‌های کوتاه از فرود کشتی‌های بیگانه
+	cam.shake = 0.12 if kind == "quake" else (0.04 if kind == "invasion" else 0.0)
 
 
 func _update_god(dt: float) -> void:
