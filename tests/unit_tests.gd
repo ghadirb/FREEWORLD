@@ -119,6 +119,7 @@ func _init() -> void:
 	test_rocket()
 	test_character_not_blocked_by_villagers()
 	test_civilization()
+	test_civ_army()
 	test_wild()
 	test_weapons()
 	test_hunger()
@@ -3279,6 +3280,76 @@ func test_voyage() -> void:
 	check(carried == total_before, "everything left over arrives exactly once")
 
 
+func test_civ_army() -> void:
+	print("[civilization: armies]")
+	var Civ = load("res://scripts/server/civ.gd")
+	var all_land := func(_x: float, _z: float) -> bool: return true
+	var no_farms := func(_x: float, _z: float, _r: float) -> int: return 0
+	check(FWConst.PROTOCOL_VERSION >= 66, "protocol bumped for armies")
+	var c = Civ.new()
+	var a: int = int(c.found(100.0, 100.0, all_land, 0)["id"])
+	var b: int = int(c.found(220.0, 100.0, all_land, 0)["id"])
+	c.items[a]["pop"] = 100
+	c.items[b]["pop"] = 100
+	c.step_once(all_land, no_farms, 0)
+	check(int(c.items[a]["army"]) == 0 and int(c.items[b]["army"]) == 0, "peaceful kingdoms keep no army")
+	check(c.set_relation(a, b, Civ.WAR, 0) == "", "war declared")
+	check(c.at_war(a) and c.at_war(b), "both kingdoms are at war")
+	for i in range(3):
+		c.step_once(all_land, no_farms, 0)
+	check(int(c.items[a]["army"]) > 0 and int(c.items[b]["army"]) > 0, "war mobilizes soldiers separate from the population")
+	var pub: Array = c.public()["k"][0]
+	check(pub.size() >= 9 and int(pub[8]) == int(c.items[a]["army"]) and pub[7] is Array, "the army is part of the public data (settlements stay at index 7)")
+	# ارتش تلفات را می‌گیرد، نه مردم
+	var d = Civ.new()
+	var da: int = int(d.found(100.0, 100.0, all_land, 0)["id"])
+	var db: int = int(d.found(220.0, 100.0, all_land, 0)["id"])
+	d.set_relation(da, db, Civ.WAR, 0)
+	d.items[da]["pop"] = 50
+	d.items[da]["army"] = 20
+	d.items[db]["pop"] = 50
+	d.items[db]["army"] = 20
+	d._wars(0)
+	check(int(d.items[da]["army"]) < 20 and int(d.items[da]["pop"]) == 50, "soldiers absorb war losses before civilians")
+	d.items[db]["army"] = 0
+	d.items[da]["army"] = 20
+	d._wars(0)
+	check(int(d.items[db]["pop"]) < 50, "civilians suffer when the army is gone")
+	check(not d.items.has(db) or int(d.items[db]["army"]) == 0, "a beaten army stays beaten")
+	# صلح: سربازها به شهر برمی‌گردند
+	var e = Civ.new()
+	var ea: int = int(e.found(100.0, 100.0, all_land, 0)["id"])
+	e.items[ea]["pop"] = 40
+	e.items[ea]["army"] = 10
+	var total0: int = int(e.items[ea]["pop"]) + int(e.items[ea]["army"])
+	for i in range(30):
+		e._muster(e.items[ea])
+	check(int(e.items[ea]["army"]) == 0 and int(e.items[ea]["pop"]) + int(e.items[ea]["army"]) == total0, "peace sends the soldiers home without losing anyone")
+	# تسخیر فقط وقتی ارتش نمانده
+	var f = Civ.new()
+	var fa: int = int(f.found(100.0, 100.0, all_land, 0)["id"])
+	var fb: int = int(f.found(220.0, 100.0, all_land, 0)["id"])
+	f.set_relation(fa, fb, Civ.WAR, 0)
+	f.items[fb]["pop"] = 2
+	f.items[fb]["army"] = 5
+	f._collapse(0)
+	check(f.items.has(fb), "a kingdom with soldiers left does not fall")
+	f.items[fb]["army"] = 0
+	f._collapse(0)
+	check(not f.items.has(fb), "without soldiers and people it falls")
+	# ذخیره و بازیابی
+	var g = Civ.new()
+	var ga: int = int(g.found(100.0, 100.0, all_land, 0)["id"])
+	g.items[ga]["army"] = 7
+	var r = Civ.new()
+	r.load_dict(JSON.parse_string(JSON.stringify(g.to_dict())))
+	check(int(r.items[ga]["army"]) == 7, "armies survive save and load")
+	var old: Dictionary = JSON.parse_string(JSON.stringify(g.to_dict()))
+	old["items"][str(ga)].erase("army")
+	r.load_dict(old)
+	check(int(r.items[ga]["army"]) == 0, "old saves without armies load with none")
+
+
 func test_civilization() -> void:
 	print("[civilization]")
 	var Civ = load("res://scripts/server/civ.gd")
@@ -3376,7 +3447,7 @@ func test_civilization() -> void:
 	r.load_dict({"items": {"1": {"s": [[NAN, 1.0]]}, "x": 5, "2": {"s": [[5.0, 5.0]], "pop": -9999999, "n": 999}}, "rel": {"2,1": 1}})
 	check(r.items.size() == 1 and int(r.items[2]["pop"]) == 0 and int(r.items[2]["n"]) == Civ.NAME_COUNT - 1, "load sanitizes bad data")
 	var pub: Dictionary = c.public()
-	check(pub.has("k") and pub.has("rel") and pub.has("log") and pub["k"][0].size() == 8, "public view shape")
+	check(pub.has("k") and pub.has("rel") and pub.has("log") and pub["k"][0].size() == 9, "public view shape")
 	# ادغام با شهر: فقط مدیر؛ مرز روی خشکی؛ ذخیره با شهر.
 	var cs = CityState.new(31337)
 	_login(cs, "mortal")

@@ -1483,6 +1483,8 @@ func _refresh_civ() -> void:
 			tag += " ☠"
 		if int(k[6]) == 1:
 			tag += " 🌾✗"
+		if k.size() > 8 and int(k[8]) > 0:
+			tag += "  ⚔ " + Loc.digits(str(k[8]))
 		var text := "■ %s  👥 %s/%s%s" % [_civ_name(int(k[1])), Loc.digits(str(k[3])), Loc.digits(str(k[4])), tag]
 		var lab := _label(text, 22, FWConst.CIV_COLORS[int(k[2]) % FWConst.CIV_COLORS.size()])
 		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL

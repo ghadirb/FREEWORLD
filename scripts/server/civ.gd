@@ -21,6 +21,12 @@ const SETTLE_OTHER_GAP := 40.0
 const WAR_RANGE := 120.0            # جنگ فقط وقتی جریان دارد که مرزها این‌قدر به هم نزدیک باشند
 const WAR_LOSS := 0.05              # بخشی از جمعیت دشمن که هر گام کشته می‌شود
 const COLLAPSE_POP := 3
+## ارتش جدا از جمعیت (پروتکل ۶۶): با شروع جنگ بخشی از مردم سرباز می‌شوند و با پایان جنگ برمی‌گردند.
+## تلفات جنگ اول از ارتش کم می‌شود؛ فقط وقتی ارتش ضربه را نگیرد مردم عادی آسیب می‌بینند.
+const ARMY_WAR_SHARE := 0.35        # سهم سربازان از جمعیت کشورِ درگیر جنگ
+const ARMY_RECRUIT := 0.15          # بخشی از جمعیت که هر گام سرباز می‌شود
+const ARMY_DEMOBILIZE := 0.25       # بخشی از ارتش که هر گام در صلح به شهر برمی‌گردد
+const ARMY_STRIKE := 0.12           # بخشی از ارتش که هر گام به ارتش دشمن تلفات می‌دهد
 const EVENT_SECONDS := 40.0         # طول قحطی و طاعون
 const PLAGUE_LOSS := 0.12
 const FAMINE_LOSS := 0.06
@@ -99,7 +105,7 @@ func found(x: float, z: float, land: Callable, day: int) -> Dictionary:
 			break
 	var id := next_id
 	next_id += 1
-	items[id] = {"id": id, "n": nm, "c": id % COLOR_COUNT, "pop": START_POP, "cap": POP_PER_SETTLEMENT,
+	items[id] = {"id": id, "n": nm, "c": id % COLOR_COUNT, "pop": START_POP, "cap": POP_PER_SETTLEMENT, "army": 0,
 		"s": [[snappedf(x, 0.1), snappedf(z, 0.1)]], "plague": 0.0, "famine": 0.0, "starving": false}
 	_note(day, "founded", id)
 	return {"ok": true, "id": id}
@@ -228,9 +234,40 @@ func step_once(land: Callable, farms: Callable, day: int) -> void:
 			_note(day, "starving", int(id))
 		k["starving"] = starving
 		k["pop"] = pop
+		_muster(k)
 		_expand(k, land, day)
 	_wars(day)
 	_collapse(day)
+
+
+## کشور در جنگ است (با هر کشوری، حتی دور)؟
+func at_war(id: int) -> bool:
+	for key in rel:
+		if int(rel[key]) != WAR:
+			continue
+		var parts: PackedStringArray = str(key).split(",")
+		if int(parts[0]) == id or int(parts[1]) == id:
+			return true
+	return false
+
+
+## سرباززدن در جنگ و برگشتن سربازها به شهر در صلح؛ جمعیت کم‌تر از COLLAPSE_POP×۳ سرباز نمی‌دهد.
+func _muster(k: Dictionary) -> void:
+	var pop: int = int(k["pop"])
+	var army: int = int(k.get("army", 0))
+	if at_war(int(k["id"])):
+		var target := int(float(pop + army) * ARMY_WAR_SHARE)
+		var room: int = pop - COLLAPSE_POP * 3
+		if army < target and room > 0:
+			var n: int = mini(mini(target - army, maxi(1, int(pop * ARMY_RECRUIT))), room)
+			army += n
+			pop -= n
+	elif army > 0:
+		var back: int = mini(army, maxi(1, int(army * ARMY_DEMOBILIZE)))
+		army -= back
+		pop += back
+	k["pop"] = pop
+	k["army"] = army
 
 
 func _expand(k: Dictionary, land: Callable, day: int) -> void:
@@ -266,7 +303,8 @@ func min_distance(a: int, b: int) -> float:
 
 
 func _wars(_day: int) -> void:
-	var loss := {}
+	var hit := {}       # ضربه‌ای که هر کشور می‌خورد (ارتش اول، بعد مردم)
+	var legacy := {}    # جنگ بدون هیچ ارتشی: مردم مستقیم تلفات می‌دهند
 	for key in rel:
 		if int(rel[key]) != WAR:
 			continue
@@ -275,10 +313,25 @@ func _wars(_day: int) -> void:
 		var b := int(parts[1])
 		if not items.has(a) or not items.has(b) or min_distance(a, b) > WAR_RANGE:
 			continue
-		loss[a] = int(loss.get(a, 0)) + maxi(1, int(int(items[b]["pop"]) * WAR_LOSS))
-		loss[b] = int(loss.get(b, 0)) + maxi(1, int(int(items[a]["pop"]) * WAR_LOSS))
-	for id in loss:
-		items[id]["pop"] = maxi(0, int(items[id]["pop"]) - int(loss[id]))
+		var aa: int = int(items[a].get("army", 0))
+		var ab: int = int(items[b].get("army", 0))
+		if aa == 0 and ab == 0:
+			legacy[a] = int(legacy.get(a, 0)) + maxi(1, int(int(items[b]["pop"]) * WAR_LOSS))
+			legacy[b] = int(legacy.get(b, 0)) + maxi(1, int(int(items[a]["pop"]) * WAR_LOSS))
+			continue
+		if aa > 0:
+			hit[b] = int(hit.get(b, 0)) + maxi(1, int(aa * ARMY_STRIKE))
+		if ab > 0:
+			hit[a] = int(hit.get(a, 0)) + maxi(1, int(ab * ARMY_STRIKE))
+	for id in legacy:
+		items[id]["pop"] = maxi(0, int(items[id]["pop"]) - int(legacy[id]))
+	for id in hit:
+		var k: Dictionary = items[id]
+		var army: int = int(k.get("army", 0))
+		var absorbed: int = mini(army, int(hit[id]))
+		k["army"] = army - absorbed
+		if absorbed < int(hit[id]):   # ارتش نماند یا کم آمد: مردم عادی آسیب می‌بینند
+			k["pop"] = maxi(0, int(k["pop"]) - maxi(1, int(int(k["pop"]) * WAR_LOSS)))
 
 
 ## کشور تقریباً نابودشده: اگر دشمنی نزدیک باشد فتح می‌شود، وگرنه از بین می‌رود.
@@ -289,7 +342,7 @@ func _collapse(day: int) -> void:
 		if not items.has(id):
 			continue
 		var k: Dictionary = items[id]
-		if int(k["pop"]) > COLLAPSE_POP:
+		if int(k["pop"]) > COLLAPSE_POP or int(k.get("army", 0)) > 0:
 			continue
 		var winner := 0
 		var best_pop := -1
@@ -321,7 +374,7 @@ func public() -> Dictionary:
 	for id in ids:
 		var k: Dictionary = items[id]
 		kl.append([int(id), int(k["n"]), int(k["c"]), int(k["pop"]), int(k["cap"]),
-			1 if float(k["plague"]) > 0.0 else 0, 1 if float(k["famine"]) > 0.0 else 0, k["s"].duplicate(true)])
+			1 if float(k["plague"]) > 0.0 else 0, 1 if float(k["famine"]) > 0.0 else 0, k["s"].duplicate(true), int(k.get("army", 0))])
 	var rl: Array = []
 	for key in rel:
 		var parts: PackedStringArray = str(key).split(",")
@@ -333,7 +386,7 @@ func to_dict() -> Dictionary:
 	var out := {}
 	for id in items:
 		var k: Dictionary = items[id]
-		out[str(id)] = {"n": int(k["n"]), "c": int(k["c"]), "pop": int(k["pop"]), "s": k["s"].duplicate(true),
+		out[str(id)] = {"n": int(k["n"]), "c": int(k["c"]), "pop": int(k["pop"]), "army": int(k.get("army", 0)), "s": k["s"].duplicate(true),
 			"plague": snappedf(float(k["plague"]), 0.1), "famine": snappedf(float(k["famine"]), 0.1)}
 	return {"next": next_id, "items": out, "rel": rel.duplicate(), "log": history.duplicate(true)}
 
@@ -361,7 +414,7 @@ func load_dict(d: Variant) -> void:
 			if sl.is_empty():
 				continue
 			items[id] = {"id": id, "n": clampi(int(v.get("n", 0)), 0, NAME_COUNT - 1), "c": clampi(int(v.get("c", 0)), 0, COLOR_COUNT - 1),
-				"pop": clampi(int(v.get("pop", START_POP)), 0, 100000), "cap": POP_PER_SETTLEMENT, "s": sl,
+				"pop": clampi(int(v.get("pop", START_POP)), 0, 100000), "cap": POP_PER_SETTLEMENT, "army": clampi(int(v.get("army", 0)), 0, 100000), "s": sl,
 				"plague": clampf(float(v.get("plague", 0.0)), 0.0, EVENT_SECONDS), "famine": clampf(float(v.get("famine", 0.0)), 0.0, EVENT_SECONDS),
 				"starving": false}
 			next_id = maxi(next_id, id + 1)
