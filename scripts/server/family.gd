@@ -5,6 +5,7 @@ extends RefCounted
 ## خردسال | "a:نام" فرزند بالغ.
 
 const FWConst = preload("res://scripts/core/const.gd")
+const Residents = preload("res://scripts/server/residents.gd")
 
 
 static func find_npc(cs, npc_id: int) -> Dictionary:
