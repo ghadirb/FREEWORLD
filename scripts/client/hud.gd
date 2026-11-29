@@ -154,6 +154,7 @@ var _fly_btn: Button
 var _jump_btn: Button
 var _boat_btn: Button
 var _fish_btn: Button
+var _hunt_btn: Button
 var _horse_btn: Button
 var _train_btn: Button
 var _missile_btn: Button
@@ -514,6 +515,8 @@ func _build_side_buttons() -> void:
 			client.request_book())
 	_fish_btn = UiTheme.button(Loc.t("fish"), SIDE_BTN)
 	_fish_btn.pressed.connect(func(): client.fish())
+	_hunt_btn = UiTheme.button(Loc.t("hunt"), SIDE_BTN)
+	_hunt_btn.pressed.connect(func(): client.hunt())
 	client.boat_changed.connect(_on_boat_changed)
 	_fly_pad = HBoxContainer.new()
 	_fly_pad.add_theme_constant_override("separation", 12)
@@ -534,7 +537,7 @@ func _build_side_buttons() -> void:
 	_place(_jump_btn, 1.0, 1.0, SIDE_W + 28.0, 40.0)   # پرش روی دکمهٔ «پرواز» می‌افتاد؛ حالا کنار ستون است
 	_interactive.append(_jump_btn)
 	view.fly_changed.connect(func(on: bool): _fly_btn.text = Loc.t("land") if on else Loc.t("fly"); _fly_pad.visible = on)
-	for b in [_mode_btn, _view_btn, _build_btn, _tools_btn, _inv_btn, chat_btn, _admin_btn, _space_btn, _god_btn, _ai_btn, _mg_btn, _arena_btn, _race_btn, _book_btn, _boat_btn, _horse_btn, _train_btn, _missile_btn, _car_btn, _fish_btn, _fly_btn, menu_btn]:
+	for b in [_mode_btn, _view_btn, _build_btn, _tools_btn, _inv_btn, chat_btn, _admin_btn, _space_btn, _god_btn, _ai_btn, _mg_btn, _arena_btn, _race_btn, _book_btn, _boat_btn, _horse_btn, _train_btn, _missile_btn, _car_btn, _fish_btn, _hunt_btn, _fly_btn, menu_btn]:
 		b.add_theme_font_size_override("font_size", 19)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(b)
@@ -3387,6 +3390,9 @@ func _on_notice(code: String, args: Dictionary) -> void:
 		"fished":
 			Sfx.play(self, "coin")
 			toast(Loc.fmt("msg_fished", [Loc.digits(str(args["count"]))]), Color("8fd8ff"))
+		"hunted":
+			Sfx.play(self, "coin")
+			toast(Loc.fmt("msg_hunted", [Loc.t("god_" + str(args["kind"])), Loc.digits(str(args["meat"])), Loc.digits(str(args["hide"]))]), Color("e8b27a"))
 		"upgraded":
 			Sfx.play(self, "coin")
 			toast(Loc.fmt("msg_upgraded", [Loc.t("tool_" + str(args["tool"]))]), Color("ffd84a"))
@@ -3586,6 +3592,7 @@ func _on_mode_changed(_m: String) -> void:
 	_jump_btn.visible = view.can_hop()
 	_boat_btn.visible = view.mode == "life"
 	_fish_btn.visible = view.mode == "life"
+	_hunt_btn.visible = view.mode == "life"
 	_horse_btn.visible = view.mode == "life"
 	_train_btn.visible = view.mode == "life"
 	_refresh_missile_btn()

@@ -39,7 +39,7 @@ const LOCAL_PID := 1
 const LOCAL_METHODS := [
 	"c2s_login", "c2s_move", "c2s_place", "c2s_remove", "c2s_collect",
 	"c2s_chat", "c2s_set_role", "c2s_get_audit", "c2s_job", "c2s_set_world", "c2s_enter", "c2s_leave",
-	"c2s_place_block", "c2s_remove_block", "c2s_paint_block", "c2s_build_region", "c2s_paste", "c2s_bp_save", "c2s_bp_op", "c2s_arena_create", "c2s_arena_edit", "c2s_arena_import", "c2s_arena_op", "c2s_civ", "c2s_undo", "c2s_gather", "c2s_dig", "c2s_fill", "c2s_craft", "c2s_trade", "c2s_offer", "c2s_offer_answer", "c2s_npc", "c2s_npc_sell", "c2s_npc_family", "c2s_ride_upgrade", "c2s_feed_animal", "c2s_species_book", "c2s_voyage", "c2s_voyage_arrive", "c2s_rocket_build", "c2s_ai_spawn", "c2s_ai_creator", "c2s_ai_watch", "c2s_npc_buy", "c2s_furn_place", "c2s_furn_remove", "c2s_minigame_start", "c2s_race_start", "c2s_grace", "c2s_boat", "c2s_horse", "c2s_train", "c2s_missile", "c2s_car", "c2s_fish", "c2s_disaster", "c2s_god",
+	"c2s_place_block", "c2s_remove_block", "c2s_paint_block", "c2s_build_region", "c2s_paste", "c2s_bp_save", "c2s_bp_op", "c2s_arena_create", "c2s_arena_edit", "c2s_arena_import", "c2s_arena_op", "c2s_civ", "c2s_undo", "c2s_gather", "c2s_dig", "c2s_fill", "c2s_craft", "c2s_trade", "c2s_offer", "c2s_offer_answer", "c2s_npc", "c2s_npc_sell", "c2s_npc_family", "c2s_ride_upgrade", "c2s_feed_animal", "c2s_species_book", "c2s_voyage", "c2s_voyage_arrive", "c2s_rocket_build", "c2s_ai_spawn", "c2s_ai_creator", "c2s_ai_watch", "c2s_npc_buy", "c2s_furn_place", "c2s_furn_remove", "c2s_minigame_start", "c2s_race_start", "c2s_grace", "c2s_boat", "c2s_horse", "c2s_train", "c2s_missile", "c2s_car", "c2s_fish", "c2s_hunt", "c2s_disaster", "c2s_god",
 	"c2s_mine_enter", "c2s_mine_leave", "c2s_mine_gather", "c2s_book", "c2s_quest",
 ]
 
@@ -2038,6 +2038,35 @@ func _terraform_request(pid: int, x: float, z: float, tool: String, digging: boo
 	_broadcast("s2c_terrain_edit", flat)
 	_push_inv(pid, p["name"])
 	_notice(pid, "gathered" if digging else "filled", {"item": res["item"], "count": res["count"]})
+	_dirty = true
+
+
+## شکار (پروتکل ۶۵): بازیکن بیرون از ساختمان/معدن/پرواز به نزدیک‌ترین طعمه می‌زند؛ فاصلهٔ ضربه از سلاح می‌آید.
+func on_hunt(pid: int) -> void:
+	var p := _player_of(pid)
+	if p.is_empty():
+		return
+	if not _allow_action(p):
+		_notice(pid, "rate_limited")
+		return
+	var nm: String = p["name"]
+	var pos: Vector3 = p["pos"]
+	if _indoors(p) or str(p.get("mine", "")) != "" or float(p.get("alt", 0.0)) > FWConst.FLY_MIN_ALT:
+		_notice(pid, "hunt_none")
+		return
+	var wl: int = int(CityState.gear_of(cs.accounts[nm])["weapon"]) if cs.accounts.has(nm) else 0
+	var now := Time.get_ticks_msec()
+	if float(now - int(p.get("last_hunt", 0))) < float(FWConst.GEAR_WEAPON_CD[wl]) * 1000.0:
+		_notice(pid, "hunt_wait")
+		return
+	var res: Dictionary = cs.hunt(nm, Vector2(pos.x, pos.z))
+	if not res["ok"]:
+		_notice(pid, str(res["error"]))
+		return
+	p["last_hunt"] = now
+	_push_inv(pid, nm)
+	_broadcast("s2c_god", cs.god_public())
+	_notice(pid, "hunted", {"kind": res["kind"], "meat": res["meat"], "hide": res["hide"]})
 	_dirty = true
 
 

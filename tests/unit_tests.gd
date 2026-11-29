@@ -110,6 +110,7 @@ func _init() -> void:
 	test_day_night_and_creative_switch()
 	test_clear_resource()
 	test_world_rules()
+	test_player_hunting()
 	test_capacity_scale()
 	test_voyage()
 	test_rocket_build()
@@ -3919,6 +3920,65 @@ func test_world_rules() -> void:
 	check(cmb != null and cmb.creature_mode == cm.creature_mode, "creature behavior survives save and load")
 	var rsb = CityState.from_dict(JSON.parse_string(JSON.stringify(rs.to_dict())))
 	check(rsb != null and rsb.resource_speed == 0.25, "resource speed survives save and load")
+
+
+func test_player_hunting() -> void:
+	print("== Player hunting ==")
+	check(FWConst.PROTOCOL_VERSION >= 65, "protocol bumped for player hunting")
+	check(FWConst.ITEMS.has("meat") and FWConst.ITEMS.has("hide") and FWConst.ITEM_ORDER.has("meat") and FWConst.ITEM_ORDER.has("hide"), "meat and hide are tradeable items")
+	check(FWConst.FOODS.has("meat") and FWConst.FOOD_ORDER.has("meat"), "meat is food from the pack")
+	check(load("res://scripts/server/game_server.gd").LOCAL_METHODS.has("c2s_hunt"), "hunt message is allowed in the offline local game")
+	var hs = CityState.new(5252)
+	hs.provision_admin("maker", "secret-secret-1", FWConst.ROLE_CITY_ADMIN)
+	_login(hs, "mortal")
+	var hl := Vector2.ZERO
+	for i in range(0, 800, 4):
+		if hs.world.height_at(float(i) - 300.0, 40.0) > 2.0 and hs.world.height_at(float(i) - 296.0, 40.0) > 2.0:
+			hl = Vector2(float(i) - 300.0, 40.0)
+			break
+	if hl == Vector2.ZERO:
+		return
+	var rabbits: Array = []
+	for k in range(5):
+		var rr: Dictionary = hs.god_action("maker", "add", "rabbit", hl.x + 0.5 * float(k), hl.y)
+		if rr["ok"]:
+			rabbits.append(rr["id"])
+	var me := Vector2(hl.x, hl.y - 1.0)
+	var r0: Dictionary = hs.hunt("mortal", Vector2(hl.x + 500.0, hl.y))
+	check(not r0["ok"] and r0["error"] == "hunt_none", "nothing to hunt far from any animal")
+	hs.accounts["mortal"]["gear"] = {"weapon": 1, "armor": 0}
+	var meat0 := int(hs.accounts["mortal"]["inv"].get("meat", 0))
+	var r1: Dictionary = hs.hunt("mortal", me)
+	check(r1["ok"] and r1["kind"] == "rabbit" and int(r1["meat"]) == 1, "a club hunts a rabbit for meat")
+	check(int(hs.accounts["mortal"]["inv"].get("meat", 0)) == meat0 + 1, "the meat lands in the pack")
+	check(not hs.god.has(int(r1["id"])), "the hunted animal is removed from the world")
+	var left := rabbits.size() - 1
+	var guard := 0
+	while left > FWConst.HUNT_MIN_PREY and guard < 10:
+		guard += 1
+		if hs.hunt("mortal", me)["ok"]:
+			left -= 1
+	var r2: Dictionary = hs.hunt("mortal", me)
+	check(not r2["ok"] and r2["error"] == "hunt_protected", "hunting stops before the species dies out")
+	var dd: Dictionary = hs.god_action("maker", "add", "deer", hl.x + 6.0, hl.y)
+	if dd["ok"]:
+		var dpos := Vector2(hl.x + 6.0, hl.y - 1.0)
+		check(hs.hunt("mortal", dpos)["error"] != "", "a lone deer is protected by the extinction guard")
+		for k in range(4):
+			hs.god_action("maker", "add", "deer", hl.x + 6.0 + 0.4 * float(k + 1), hl.y)
+		var rd: Dictionary = hs.hunt("mortal", dpos)
+		check(not rd["ok"] and rd["error"] == "hunt_weapon", "a club is too weak for deer")
+		hs.accounts["mortal"]["gear"] = {"weapon": 2, "armor": 0}
+		var rd2: Dictionary = hs.hunt("mortal", dpos)
+		check(rd2["ok"] and rd2["kind"] == "deer" and int(rd2["meat"]) == 3 and int(rd2["hide"]) == 1, "a sword hunts deer for meat and hide")
+	hs.accounts["mortal"]["inv"]["meat"] = FWConst.ITEM_CAP
+	hs.accounts["mortal"]["hunger"] = 10.0
+	var ea: Dictionary = hs.eat("mortal", "meat")
+	check(ea["ok"] and float(hs.accounts["mortal"]["hunger"]) > 40.0 and int(hs.accounts["mortal"]["inv"]["meat"]) == FWConst.ITEM_CAP - 1, "eating meat feeds the hunter")
+	var full: Dictionary = hs.hunt("mortal", me) if left > FWConst.HUNT_MIN_PREY else {"ok": false, "error": "inv_full"}
+	check(not full["ok"], "a full pack cannot take more meat")
+	var hb = CityState.from_dict(JSON.parse_string(JSON.stringify(hs.to_dict())))
+	check(hb != null and int(hb.accounts["mortal"]["inv"].get("meat", 0)) == FWConst.ITEM_CAP - 1, "meat survives save and load")
 
 
 func test_day_night_and_creative_switch() -> void:

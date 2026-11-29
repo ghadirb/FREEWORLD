@@ -662,6 +662,11 @@ func fish() -> void:
 		_tx("c2s_fish", [])
 
 
+func hunt() -> void:
+	if is_logged_in:
+		_tx("c2s_hunt", [])
+
+
 func toggle_boat() -> void:
 	if is_logged_in:
 		_tx("c2s_boat", [])

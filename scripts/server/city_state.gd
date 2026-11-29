@@ -1206,6 +1206,67 @@ func eat(player_name: String, food: String) -> Dictionary:
 	return {"ok": true, "food": food, "paid": paid}
 
 
+## شکار توسط بازیکن (پروتکل ۶۵): نزدیک‌ترین طعمهٔ بالغ را در برد سلاح می‌کشد و گوشت/پوست به کوله‌پشتی می‌دهد.
+## سرور تصمیم می‌گیرد: سلاح کافی، برد، انقراض (از هر گونه حداکثر HUNT_MIN_PREY بماند)، توله و باغ‌وحش.
+## خروجی موفق: {ok, id, kind, meat, hide}
+func hunt(player_name: String, pos: Vector2) -> Dictionary:
+	if not accounts.has(player_name):
+		return {"ok": false, "error": "no_account"}
+	var acc: Dictionary = accounts[player_name]
+	var g := gear_of(acc)
+	var wlevel := int(g["weapon"])
+	var reach: float = float(FWConst.GEAR_WEAPON_RANGE[wlevel])
+	var counts := {}
+	var zoo_doors: Array = []
+	for oid in god:
+		var ok_kind := str(god[oid]["kind"])
+		counts[ok_kind] = int(counts.get(ok_kind, 0)) + 1
+	for bid in buildings:
+		if str(buildings[bid]["type"]) == "zoo":
+			zoo_doors.append(door_point(buildings[bid]))
+	var best_id = null
+	var best_d := reach
+	var saw_game := false
+	for oid in god:
+		var og: Dictionary = god[oid]
+		var kind := str(og["kind"])
+		if not FWConst.HUNT_GAME.has(kind) or float(og.get("young", 0.0)) > 0.0:
+			continue
+		var pp := Vector2(float(og["x"]), float(og["z"]))
+		var d: float = pos.distance_to(pp)
+		if d > reach:
+			continue
+		saw_game = true
+		if int(counts.get(kind, 0)) <= FWConst.HUNT_MIN_PREY:
+			continue
+		var protected := false
+		for zd in zoo_doors:
+			if pp.distance_to(zd) <= FWConst.ZOO_RADIUS:
+				protected = true
+				break
+		if protected:
+			continue
+		if d < best_d:
+			best_d = d
+			best_id = oid
+	if best_id == null:
+		return {"ok": false, "error": "hunt_protected" if saw_game else "hunt_none"}
+	var kind2 := str(god[best_id]["kind"])
+	var spec: Dictionary = FWConst.HUNT_GAME[kind2]
+	if wlevel < int(spec["weapon"]):
+		return {"ok": false, "error": "hunt_weapon"}
+	for item in ["meat", "hide"]:
+		if int(spec[item]) > 0 and int(acc["inv"].get(item, 0)) + int(spec[item]) > FWConst.ITEM_CAP:
+			return {"ok": false, "error": "inv_full"}
+	god.erase(best_id)
+	if int(spec["meat"]) > 0:
+		_inv_add(acc, "meat", int(spec["meat"]))
+	if int(spec["hide"]) > 0:
+		_inv_add(acc, "hide", int(spec["hide"]))
+	_log(player_name, "hunt", {"kind": kind2, "meat": int(spec["meat"]), "hide": int(spec["hide"])})
+	return {"ok": true, "id": int(best_id), "kind": kind2, "meat": int(spec["meat"]), "hide": int(spec["hide"])}
+
+
 ## یک گام دشمنان وحشی. exposed = {نام: Vector2} بازیکنانی که بیرون‌اند و درگیر بازی‌ساز نیستند.
 ## خروجی: {"send": bool، "vitals": [نام‌ها]، "died": [نام‌ها]، "kills": [...]، "inv": [نام‌ها]، "money": [نام‌ها]}
 func wild_step(dt: float, exposed: Dictionary, in_mine: Dictionary = {}) -> Dictionary:

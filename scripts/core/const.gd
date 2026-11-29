@@ -1,7 +1,7 @@
 extends RefCounted
 ## ثابت‌های مشترک بین سرور و کلاینت.
 
-const PROTOCOL_VERSION := 64
+const PROTOCOL_VERSION := 65
 # ترافیک شبکه با DTLS رمز می‌شود (نسخهٔ ۴ به بعد). فقط برای عیب‌یابی خاموش شود.
 const USE_DTLS := true
 const DEFAULT_PORT := 7777
@@ -127,12 +127,13 @@ const HUNGER_STARVE_ENERGY_MULT := 3.0
 # غذا: «inv» از کوله‌پشتی مصرف می‌شود؛ «market» یک واحد از بازار مشترک به قیمت روز خریده می‌شود.
 const FOODS := {
 	"fish": {"src": "inv", "hunger": 30.0},
+	"meat": {"src": "inv", "hunger": 35.0},
 	"bread": {"src": "market", "hunger": 40.0},
 	"cheese": {"src": "market", "hunger": 35.0},
 	"milk": {"src": "market", "hunger": 18.0},
 	"egg": {"src": "market", "hunger": 12.0},
 }
-const FOOD_ORDER := ["fish", "bread", "cheese", "milk", "egg"]
+const FOOD_ORDER := ["fish", "meat", "bread", "cheese", "milk", "egg"]
 
 # هر ثانیهٔ واقعی = یک دقیقهٔ بازی
 const TIME_SCALE := 60.0
@@ -212,9 +213,9 @@ const STEP_UP := 1.0  # بیشترین بالا رفتن در یک قدم
 # مواد: قیمت پایهٔ فروش. خرید از فروشگاه عمومی ۱٫۸ برابر است.
 const ITEMS := {
 	"wood": 4.0, "stone": 5.0, "clay": 4.0, "dirt": 1.0, "sand": 2.0, "brick": 10.0, "glass": 12.0,
-	"iron": 14.0, "gold": 40.0, "coal": 8.0, "gem": 60.0, "fish": 8.0,
+	"iron": 14.0, "gold": 40.0, "coal": 8.0, "gem": 60.0, "fish": 8.0, "meat": 10.0, "hide": 14.0,
 }
-const ITEM_ORDER := ["wood", "stone", "clay", "dirt", "sand", "brick", "glass", "iron", "gold", "coal", "gem", "fish"]
+const ITEM_ORDER := ["wood", "stone", "clay", "dirt", "sand", "brick", "glass", "iron", "gold", "coal", "gem", "fish", "meat", "hide"]
 const BUY_MARKUP := 1.8
 const SELL_DROP := 0.04   # نسبت کاهش قیمت با هر فروش
 const SELL_FLOOR := 0.5   # حداقل قیمت نسبت به پایه
@@ -680,6 +681,13 @@ const HUNT_REST := 45.0          # ثانیه‌ای که روباهِ سیر ش
 const HUNT_MIN_PREY := 3         # از هر گونه که این‌قدر یا کمتر مانده باشد شکار نمی‌شود (انقراض نمی‌شود)
 const FLEE_RANGE := 5.0          # شکار از روباه تا این فاصله فرار می‌کند
 const FLEE_BOOST := 1.6
+## شکار توسط بازیکن (پروتکل ۶۵): بازیکن با سلاح (سطح ≥ «weapon») به نزدیک‌ترین طعمهٔ بالغ در برد سلاح می‌زند و گوشت/پوست می‌گیرد.
+## ایمنی: از هر گونه ۳ تا یا کمتر مانده باشد، توله‌ها و حیواناتِ نزدیک باغ‌وحش شکار نمی‌شوند (انقراض رخ نمی‌دهد).
+const HUNT_GAME := {
+	"rabbit": {"weapon": 1, "meat": 1, "hide": 0},
+	"fox": {"weapon": 1, "meat": 0, "hide": 1},
+	"deer": {"weapon": 2, "meat": 3, "hide": 1},
+}
 const CREATURE_MODES := ["calm", "skittish", "social"]
 const SKITTISH_RANGE := 6.0      # فاصله‌ای که حیوان ترسو از بازیکن فرار می‌کند
 const SKITTISH_BOOST := 1.8      # ضریب سرعت هنگام فرار
