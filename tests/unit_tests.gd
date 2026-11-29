@@ -2936,8 +2936,8 @@ func test_absence_simulation() -> void:
 	cs2.provision_admin("boss", "secret")
 	CharAI.spawn(cs2, "trader")
 	var far_npc: Dictionary = cs2.npcs[cs2.npcs.size() - 1]
-	far_npc["x"] = 5.0
-	far_npc["z"] = 5.0
+	far_npc["x"] = CharAI.plaza().x + 300.0   # دور از میدان و از بازیکن
+	far_npc["z"] = CharAI.plaza().y + 300.0
 	cs2.accounts["boss"]["pos"] = [CharAI.plaza().x + 500.0, 0.0, CharAI.plaza().y + 500.0]
 	var near_cycles: int = int(Abs.catch_up(cs, 86400.0)["cycles"])
 	var far_cycles: int = int(Abs.catch_up(cs2, 86400.0)["cycles"])
