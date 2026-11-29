@@ -99,6 +99,7 @@ func _init() -> void:
 	test_world_rules()
 	test_capacity_scale()
 	test_voyage()
+	test_character_not_blocked_by_villagers()
 	test_civilization()
 	test_wild()
 	test_weapons()
@@ -2875,6 +2876,21 @@ func test_capacity_scale() -> void:
 	for i in range(60, 100):
 		cs5.place_building("builder", 2000 + i, "road", 40 + (i % 20), 40 + int(i / 20.0))
 	check(cs5.count_owned("builder") > FWConst.MAX_BUILDINGS_PER_PLAYER and cs5.count_owned("builder") <= FWConst.MAX_BUILDINGS_PER_PLAYER * 2, "x2 allows more buildings but still enforces its own limit")
+
+
+func test_character_not_blocked_by_villagers() -> void:
+	print("-- characters can be created even when the world is full of villagers")
+	var CharAI = load("res://scripts/server/char_ai.gd")
+	var Res = load("res://scripts/server/residents.gd")
+	var cs = CityState.new(7771)
+	cs.provision_admin("boss", "secret")
+	cs.npcs.clear()
+	for i in FWConst.NPC_MAX + 6:
+		cs.npcs.append({"id": 100 + i, "name": "v", "x": 1.0, "z": 1.0, "state": "idle", "money": 0, "paid_day": -1, "home_v": "vil", "vx": 1.0, "vz": 1.0})
+	check(cs.npcs.size() > FWConst.NPC_MAX, "test world holds more NPCs than the ordinary cap")
+	var r: Dictionary = CharAI.spawn(cs, "trader")
+	check(bool(r["ok"]), "a character is created although villagers fill the NPC cap")
+	check(Res.count_capped(cs) == 0, "villagers and characters are not counted in the ordinary resident cap")
 
 
 func test_voyage() -> void:

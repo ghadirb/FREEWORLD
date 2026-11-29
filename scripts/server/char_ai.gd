@@ -63,7 +63,9 @@ static func spawn(cs, arch: String, display_name: String = "") -> Dictionary:
 		return {"ok": false, "error": "bad_request"}
 	if count(cs) >= int(cs.ai_settings["max"]):
 		return {"ok": false, "error": "ai_full"}
-	if cs.npcs.size() >= FWConst.NPC_MAX:
+	# شخصیت‌های هوشمند سقف جدا (ai_settings.max) دارند؛ ساکنان عادی و روستایی جلوی ساخت آن‌ها را نمی‌گیرند.
+	# فقط وقتی جهان از نظر فنی کاملاً پر است (سقف NPC + روستایی) خطا می‌دهیم.
+	if cs.npcs.size() - count(cs) >= FWConst.NPC_MAX + FWConst.VILLAGER_MAX:
 		return {"ok": false, "error": "npc_full"}
 	var nid := 1
 	for n in cs.npcs:

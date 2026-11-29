@@ -20,9 +20,13 @@ static func count_villagers(cs) -> int:
 	return n
 
 
-## NPCهایی که در سقف NPC_MAX حساب می‌شوند (ساکنان روستا جدا شمرده می‌شوند).
+## NPCهایی که در سقف NPC_MAX حساب می‌شوند (ساکنان روستا و شخصیت‌های هوشمند جدا شمرده می‌شوند).
 static func count_capped(cs) -> int:
-	return cs.npcs.size() - count_villagers(cs)
+	var ai := 0
+	for npc in cs.npcs:
+		if npc.get("ai", null) is Dictionary and not is_villager(npc):
+			ai += 1
+	return cs.npcs.size() - count_villagers(cs) - ai
 
 
 static func _next_id(cs) -> int:

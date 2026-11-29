@@ -54,6 +54,8 @@ var _chat_log: RichTextLabel
 var _chat_row: PanelContainer
 var _chat_input: LineEdit
 var _admin_panel: PanelContainer
+var _space_panel: PanelContainer
+var _space_btn: Button
 var _admin_target: LineEdit
 var _admin_log: RichTextLabel
 var _menu_panel: PanelContainer
@@ -237,8 +239,9 @@ func setup(game_client, game_view) -> void:
 	_build_toasts()
 	_build_chat()
 	_build_admin_panel()
+	_build_space_panel()
 	_build_menu_panel()
-	for dp in [_palette, _tools_panel, _inv_panel, _offer_panel, _npc_panel, _furn_panel, _bp_panel, _book_panel, _sp_panel, _arena_panel, _god_panel, _civ_panel, _ai_panel, _aw_panel, _mg_panel, _race_panel, _admin_panel, _menu_panel]:
+	for dp in [_palette, _tools_panel, _inv_panel, _offer_panel, _npc_panel, _furn_panel, _bp_panel, _book_panel, _sp_panel, _arena_panel, _god_panel, _civ_panel, _ai_panel, _aw_panel, _mg_panel, _race_panel, _admin_panel, _space_panel, _menu_panel]:
 		_dock(dp)
 	view.is_over_ui = Callable(self, "is_over_ui")
 	view.building_tapped.connect(_on_building_tapped)
@@ -443,6 +446,10 @@ func _build_side_buttons() -> void:
 		_admin_panel.visible = not _admin_panel.visible
 		if _forest_btn != null:
 			_forest_btn.button_pressed = client.forest_growth)
+	_space_btn = UiTheme.button(Loc.t("space_btn"), SIDE_BTN)
+	_space_btn.pressed.connect(func():
+		Sfx.play(self, "click")
+		_space_panel.visible = not _space_panel.visible)
 	var menu_btn := UiTheme.button(Loc.t("menu"), SIDE_BTN)
 	menu_btn.pressed.connect(func(): _menu_panel.visible = not _menu_panel.visible)
 	_god_btn = UiTheme.button(Loc.t("god_tools"), SIDE_BTN)
@@ -502,7 +509,7 @@ func _build_side_buttons() -> void:
 	_place(_jump_btn, 1.0, 1.0, SIDE_W + 28.0, 40.0)   # پرش روی دکمهٔ «پرواز» می‌افتاد؛ حالا کنار ستون است
 	_interactive.append(_jump_btn)
 	view.fly_changed.connect(func(on: bool): _fly_btn.text = Loc.t("land") if on else Loc.t("fly"); _fly_pad.visible = on)
-	for b in [_mode_btn, _view_btn, _build_btn, _tools_btn, _inv_btn, chat_btn, _admin_btn, _god_btn, _ai_btn, _mg_btn, _arena_btn, _race_btn, _book_btn, _boat_btn, _horse_btn, _car_btn, _fish_btn, _fly_btn, menu_btn]:
+	for b in [_mode_btn, _view_btn, _build_btn, _tools_btn, _inv_btn, chat_btn, _admin_btn, _space_btn, _god_btn, _ai_btn, _mg_btn, _arena_btn, _race_btn, _book_btn, _boat_btn, _horse_btn, _car_btn, _fish_btn, _fly_btn, menu_btn]:
 		b.add_theme_font_size_override("font_size", 19)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(b)
@@ -2798,6 +2805,29 @@ func _build_admin_panel() -> void:
 	v.add_child(close)
 
 
+func _build_space_panel() -> void:
+	_space_panel = _panel(0.5, 0.5)
+	_space_panel.visible = false
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.custom_minimum_size = Vector2(520, 0)
+	_space_panel.add_child(v)
+	v.add_child(_label(Loc.t("voyage_title"), 30, Color("c8f08a")))
+	var hint := _label(Loc.t("voyage_hint"), 18, Color("e8c870"))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(hint)
+	for dest in FWConst.VOYAGE_ORDER:
+		var vb := UiTheme.button("🚀 " + Loc.t("planet_" + str(dest)), Vector2(0, 60))
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.pressed.connect(func():
+			_space_panel.visible = false
+			_request_voyage(str(dest)))
+		v.add_child(vb)
+	var close := UiTheme.button(Loc.t("back"), Vector2(0, 56))
+	close.pressed.connect(func(): _space_panel.visible = false)
+	v.add_child(close)
+
+
 func _build_menu_panel() -> void:
 	_menu_panel = _panel(0.5, 0.5)
 	_menu_panel.visible = false
@@ -3151,6 +3181,9 @@ func _refresh_stats() -> void:
 func _refresh_role() -> void:
 	_role.text = Loc.role_name(client.role)
 	_admin_btn.visible = FWConst.is_admin(client.role)
+	_space_btn.visible = FWConst.is_admin(client.role) and client.local_server != null and host_info == ""
+	if not _space_btn.visible and _space_panel.visible:
+		_space_panel.visible = false
 	_god_btn.visible = FWConst.is_admin(client.role) and view.mode == "world"
 	var ai_full: bool = FWConst.is_admin(client.role) or client.creative
 	_ai_btn.visible = client.role != ""   # بازیکن عادی هم می‌تواند شخصیت‌های آشنای خود را ببیند
