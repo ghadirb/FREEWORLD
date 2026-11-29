@@ -15,6 +15,7 @@ const Social = preload("res://scripts/server/char_social.gd")
 const Placement = preload("res://scripts/shared/placement.gd")
 const Fortify = preload("res://scripts/server/char_fortify.gd")
 const War = preload("res://scripts/server/char_war.gd")
+const Danger = preload("res://scripts/server/char_danger.gd")
 
 const BUILD_TYPES := ["house", "farm", "coop", "shop", "well"]
 const MULTI_OK := ["farm", "coop"]          # از این‌ها چند تا هم می‌شود ساخت
@@ -91,7 +92,7 @@ static func _fresh_ai(arch: String, nid: int) -> Dictionary:
 		"custom": false, "base": {}, "bw": {},
 		"goals": [], "plan": [], "active": {}, "t": 0.0, "w": 0.0,
 		"fails": {}, "bad": {}, "log": [], "seen": {}, "disc": "",
-		"mem": Memory.fresh(), "war": War.fresh(), "learned": 0, "allies": {}, "meet": {}, "bought": {},
+		"mem": Memory.fresh(), "war": War.fresh(), "danger": Danger.fresh(), "learned": 0, "allies": {}, "meet": {}, "bought": {},
 		"stats": {"gathered": 0, "sold": 0, "built": 0, "failed": 0, "thoughts": 0, "met": 0, "traded": 0, "allied": 0, "betrayed": 0, "explored": 0, "wars": 0, "won": 0, "lost": 0, "retreats": 0},
 	}
 
@@ -132,6 +133,7 @@ static func load_ai(raw: Variant, nid: int) -> Variant:
 	ai["goals"] = goals.slice(0, 6)
 	ai["mem"] = Memory.load_mem(raw.get("mem", null), ai)
 	ai["war"] = War.load_war(raw.get("war", null))
+	ai["danger"] = Danger.load_danger(raw.get("danger", null))
 	ai["learned"] = clampi(int(raw.get("learned", 0)), 0, 1000000)
 	var ra: Variant = raw.get("allies", {})
 	if ra is Dictionary:
@@ -253,6 +255,8 @@ static func step(cs, npc: Dictionary, dt: float, advance: Callable) -> void:
 		return
 	ai["t"] = float(ai["t"]) + dt
 	reveal(npc)
+	if Danger.react(cs, npc, dt, advance, _move):
+		return   # دشمن شبانه نزدیک است: فرار، پناه‌گرفتن یا دفاع جای برنامهٔ عادی را می‌گیرد
 	if (ai["plan"] as Array).is_empty():
 		if float(ai["t"]) >= _interval(cs, npc):
 			if cs.ai_thinks_left <= 0:

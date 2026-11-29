@@ -117,6 +117,7 @@ func _init() -> void:
 	test_character_creator()
 	test_character_performance()
 	test_character_watch()
+	test_character_night_danger()
 	test_threat_pact()
 	test_player_raid()
 	test_character_fortify()
@@ -7169,3 +7170,142 @@ func test_character_watch() -> void:
 				print("   missing text: ", lang, " ", k)
 	Loc.lang = "fa"
 	check(ok2, "marker and feed texts exist in Persian and English")
+
+
+func test_character_night_danger() -> void:
+	print("-- autonomous characters: reaction to night enemies")
+	var CharAI = load("res://scripts/server/char_ai.gd")
+	var Danger = load("res://scripts/server/char_danger.gd")
+	var NpcSim = load("res://scripts/server/npc_sim.gd")
+	var WildCls = load("res://scripts/server/wild.gd")
+	var Creator = load("res://scripts/server/char_creator.gd")
+	var land := func(_x: float, _z: float) -> bool: return true
+	var center := Vector2(0, 0)
+	# --- دشمن شبانه شخصیت‌ها را هم هدف می‌گیرد ---
+	var w = WildCls.new()
+	w.rng.seed = 11
+	var hero := {"name": "hero", "pos": Vector2(240, 200), "dmg": 0, "armor": 0.0}
+	var ch := {"name": "ai:1", "pos": Vector2(210, 200), "armor": 0.0, "ai": true, "dmg": 0}
+	w.mobs.append({"id": 1, "kind": "wolf", "p": Vector2(211, 200), "hp": 3, "cd": 0.0})
+	var r: Dictionary = w.step(0.1, [hero], true, land, center, true, [ch])
+	check(r["hurt_chars"].size() == 1 and r["hurt"].is_empty(), "a night enemy next to a character hits the character, not the far player")
+	var w2 = WildCls.new()
+	w2.mobs.append({"id": 1, "kind": "wolf", "p": Vector2(211, 200), "hp": 3, "cd": 0.0})
+	var r2: Dictionary = w2.step(0.1, [hero], true, land, center, true)
+	check(r2["hurt_chars"].is_empty() and r2["hurt"].is_empty(), "without characters the old behaviour is unchanged")
+	# --- شخصیت مدافع دشمن را می‌کشد، بدون پول و غنیمت ---
+	var w3 = WildCls.new()
+	w3.mobs.append({"id": 1, "kind": "wolf", "p": Vector2(211, 200), "hp": 3, "cd": 5.0})
+	var fighter := {"name": "ai:2", "pos": Vector2(210, 200), "armor": 1.0, "ai": true, "dmg": 1, "range": 2.6, "cd": 0.7}
+	var killed := 0
+	var paid := 0
+	for i in 8:
+		var r3: Dictionary = w3.step(0.5, [hero], true, land, center, true, [fighter])
+		killed += r3["char_kills"].size()
+		paid += r3["kills"].size()
+	check(killed == 1 and paid == 0, "a fighting character kills the enemy and no player bounty is paid")
+	# --- تصمیم بر پایهٔ ویژگی‌ها ---
+	var cs = CityState.new(7070)
+	NpcSim.ensure_npcs(cs)
+	cs.ai_settings["max"] = 12
+	var warlord: Dictionary = CharAI.spawn(cs, "warlord")["npc"]
+	var trader: Dictionary = CharAI.spawn(cs, "trader")["npc"]
+	var rival: Dictionary = CharAI.spawn(cs, "rival")["npc"]
+	check(Danger.fight_score(cs, warlord) >= Danger.FIGHT_THRESHOLD, "a brave aggressive warlord is willing to fight")
+	check(Danger.fight_score(cs, trader) < Danger.FIGHT_THRESHOLD, "a cautious trader is not")
+	var sc0: float = Danger.fight_score(cs, rival)
+	var helper: Dictionary = CharAI.spawn(cs, "rival")["npc"]
+	helper["x"] = rival["x"]
+	helper["z"] = rival["z"]
+	rival["ai"]["allies"][str(helper["acct"])] = 1
+	check(Danger.fight_score(cs, rival) > sc0, "a nearby ally raises the willingness to fight")
+	Danger.call_allies(cs, rival)
+	check(float(helper["ai"]["danger"]["alert"]) > 0.0, "a threatened character alerts nearby allies")
+	rival["ai"]["allies"].clear()
+	# --- شبیهسازی واقعی: تاجر در شب می‌گریزد و پناه می‌گیرد ---
+	var cs2 = CityState.new(7071)
+	NpcSim.ensure_npcs(cs2)
+	cs2.ai_settings["max"] = 12
+	cs2.world_time = 22.0 * 3600.0
+	cs2.time_speed = 0.0
+	var sp: Vector3 = cs2.spawn_position()
+	var t2: Dictionary = CharAI.spawn(cs2, "trader")["npc"]
+	t2["x"] = sp.x + 36.0
+	t2["z"] = sp.z
+	var hero_name := "hero2"
+	_login(cs2, hero_name)
+	var money_before: int = int(cs2.accounts[str(t2["acct"])]["money"])
+	cs2.wild.mobs.append({"id": 900, "kind": "wolf", "p": Vector2(sp.x + 46.0, sp.z), "hp": 3, "cd": 0.0})
+	var saw_shelter := false
+	var min_hp := 100.0
+	var announced := false
+	for i in 120:
+		cs2.wild_step(0.5, {hero_name: Vector2(sp.x + 40.0, sp.z + 3.0)})
+		NpcSim.step(cs2, 0.5)
+		saw_shelter = saw_shelter or Danger.is_sheltered(t2)
+		min_hp = minf(min_hp, Danger.hp_of(t2))
+		for ev in cs2.ai_events:
+			announced = announced or str(ev["kind"]) == "night_flee"
+		cs2.ai_events.clear()
+	check(int(t2["ai"]["danger"]["st"]["fled"]) >= 1, "the trader fled the night enemy")
+	check(saw_shelter, "the trader reached a shelter and became untargetable")
+	check(announced, "the flight is announced to players")
+	check(min_hp > 0.0 and cs2.accounts.has(str(t2["acct"])), "the character survives (never dies)")
+	check(int(cs2.accounts[str(t2["acct"])]["money"]) == money_before, "fleeing does not create or lose money")
+	# --- جنگجو می‌جنگد ---
+	var cs3 = CityState.new(7072)
+	NpcSim.ensure_npcs(cs3)
+	cs3.ai_settings["max"] = 12
+	cs3.world_time = 22.0 * 3600.0
+	cs3.time_speed = 0.0
+	var sp3: Vector3 = cs3.spawn_position()
+	var w3n: Dictionary = CharAI.spawn(cs3, "warlord")["npc"]
+	w3n["x"] = sp3.x + 36.0
+	w3n["z"] = sp3.z
+	_login(cs3, "hero3")
+	var mb: int = int(cs3.accounts[str(w3n["acct"])]["money"])
+	cs3.wild.mobs.append({"id": 901, "kind": "wolf", "p": Vector2(sp3.x + 44.0, sp3.z), "hp": 3, "cd": 0.0})
+	for i in 80:
+		cs3.wild_step(0.5, {"hero3": Vector2(sp3.x + 60.0, sp3.z + 10.0)})
+		NpcSim.step(cs3, 0.5)
+		cs3.ai_events.clear()
+		if int(w3n["ai"]["danger"]["st"]["kills"]) > 0:
+			break
+	check(int(w3n["ai"]["danger"]["st"]["fought"]) >= 1, "the warlord chose to fight")
+	check(int(w3n["ai"]["danger"]["st"]["kills"]) >= 1, "the warlord killed the enemy")
+	check(int(cs3.accounts[str(w3n["acct"])]["money"]) == mb, "no bounty money appears from the kill")
+	# --- از پا افتادن: زخمی می‌شود، نمی‌میرد ---
+	var ko: Dictionary = CharAI.spawn(cs3, "mystery")["npc"]
+	Danger.apply(cs3, [{"name": str(ko["acct"]), "amount": 500.0}], [])
+	check(is_equal_approx(Danger.hp_of(ko), Danger.KNOCK_HP) and Danger.mode_of(ko) == "flee", "a knocked-out character is wounded and flees to shelter")
+	check(int(ko["ai"]["danger"]["st"]["knocked"]) == 1 and cs3.accounts.has(str(ko["acct"])), "knock-out is counted and the character still exists")
+	var learned_before: int = int(ko["ai"]["learned"])
+	Danger.apply(cs3, [{"name": str(ko["acct"]), "amount": 1.0}], [])
+	check(int(ko["ai"]["learned"]) == learned_before, "learning from being hit is rate limited")
+	# --- روز: واکنشی نیست ---
+	var cs4 = CityState.new(7073)
+	NpcSim.ensure_npcs(cs4)
+	cs4.ai_settings["max"] = 12
+	cs4.world_time = 12.0 * 3600.0
+	var d4: Dictionary = CharAI.spawn(cs4, "trader")["npc"]
+	check(Danger.exposed(cs4).is_empty(), "no character is exposed in daylight without enemies")
+	check(Danger.mode_of(d4) == "", "no danger mode in daylight")
+	# --- ذخیره و بارگذاری ---
+	var saved: Dictionary = {"arch": "trader", "danger": {"hp": 55.0, "mode": "fight", "st": {"fled": 3, "fought": 2, "kills": 1, "bogus": 9, "hurt": -5}}}
+	var loaded: Variant = CharAI.load_ai(saved, 5)
+	check(loaded != null and is_equal_approx(float(loaded["danger"]["hp"]), 55.0) and str(loaded["danger"]["mode"]) == "", "danger hp is saved but the transient mode is not")
+	check(int(loaded["danger"]["st"]["fled"]) == 3 and int(loaded["danger"]["st"]["hurt"]) == 0 and not (loaded["danger"]["st"] as Dictionary).has("bogus"), "danger stats are cleaned on load")
+	var old: Variant = CharAI.load_ai({"arch": "trader"}, 6)
+	check(old != null and is_equal_approx(float(old["danger"]["hp"]), 100.0), "saves from before this feature load with full night health")
+	# --- نمایش ---
+	Loc.lang = "fa"
+	var ok3 := true
+	for lang in ["fa", "en"]:
+		Loc.lang = lang
+		for k in ["ai_act_night_flee", "ai_act_night_fight", "ai_act_night_shelter", "msg_ai_night_flee", "msg_ai_night_fight", "msg_ai_night_knocked"]:
+			if Loc.t(k) == k:
+				ok3 = false
+				print("   missing text: ", lang, " ", k)
+	Loc.lang = "fa"
+	check(ok3, "night danger texts exist in Persian and English")
+	check(Loc.fmt("msg_ai_night_flee", ["Ali", ""]).contains("Ali"), "the night flight message formats with the event's two fields")
