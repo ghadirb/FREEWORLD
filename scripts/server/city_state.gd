@@ -78,7 +78,7 @@ var _fire_acc: float = 0.0
 var _grow_acc: float = 0.0
 var bread_price: float = FWConst.BREAD_BASE_PRICE
 ## موجودی بازار مشترک شهر: کالایی که کشاورزان فروخته‌اند و هنوز مصرف نشده.
-var market: Dictionary = {"wheat": 0.0, "flour": 0.0, "bread": 0.0, "egg": 0.0, "milk": 0.0, "cheese": 0.0}
+var market: Dictionary = {"wheat": 0.0, "flour": 0.0, "bread": 0.0, "egg": 0.0, "milk": 0.0, "cheese": 0.0, "meat": 0.0}
 ## قیمت کالاهای دامی (تخم‌مرغ و شیر).
 var prices: Dictionary = {"egg": 6.0, "milk": 14.0, "flour": 16.0, "bread": 20.0, "cheese": 34.0}
 var npcs: Array = []
@@ -1213,44 +1213,11 @@ func hunt(player_name: String, pos: Vector2) -> Dictionary:
 	if not accounts.has(player_name):
 		return {"ok": false, "error": "no_account"}
 	var acc: Dictionary = accounts[player_name]
-	var g := gear_of(acc)
-	var wlevel := int(g["weapon"])
-	var reach: float = float(FWConst.GEAR_WEAPON_RANGE[wlevel])
-	var counts := {}
-	var zoo_doors: Array = []
-	for oid in god:
-		var ok_kind := str(god[oid]["kind"])
-		counts[ok_kind] = int(counts.get(ok_kind, 0)) + 1
-	for bid in buildings:
-		if str(buildings[bid]["type"]) == "zoo":
-			zoo_doors.append(door_point(buildings[bid]))
-	var best_id = null
-	var best_d := reach
-	var saw_game := false
-	for oid in god:
-		var og: Dictionary = god[oid]
-		var kind := str(og["kind"])
-		if not FWConst.HUNT_GAME.has(kind) or float(og.get("young", 0.0)) > 0.0:
-			continue
-		var pp := Vector2(float(og["x"]), float(og["z"]))
-		var d: float = pos.distance_to(pp)
-		if d > reach:
-			continue
-		saw_game = true
-		if int(counts.get(kind, 0)) <= FWConst.HUNT_MIN_PREY:
-			continue
-		var protected := false
-		for zd in zoo_doors:
-			if pp.distance_to(zd) <= FWConst.ZOO_RADIUS:
-				protected = true
-				break
-		if protected:
-			continue
-		if d < best_d:
-			best_d = d
-			best_id = oid
-	if best_id == null:
-		return {"ok": false, "error": "hunt_protected" if saw_game else "hunt_none"}
+	var wlevel := int(gear_of(acc)["weapon"])
+	var pick := pick_game(pos, float(FWConst.GEAR_WEAPON_RANGE[wlevel]))
+	if pick["id"] == null:
+		return {"ok": false, "error": "hunt_protected" if bool(pick["saw"]) else "hunt_none"}
+	var best_id: int = int(pick["id"])
 	var kind2 := str(god[best_id]["kind"])
 	var spec: Dictionary = FWConst.HUNT_GAME[kind2]
 	if wlevel < int(spec["weapon"]):
@@ -1264,7 +1231,47 @@ func hunt(player_name: String, pos: Vector2) -> Dictionary:
 	if int(spec["hide"]) > 0:
 		_inv_add(acc, "hide", int(spec["hide"]))
 	_log(player_name, "hunt", {"kind": kind2, "meat": int(spec["meat"]), "hide": int(spec["hide"])})
-	return {"ok": true, "id": int(best_id), "kind": kind2, "meat": int(spec["meat"]), "hide": int(spec["hide"])}
+	return {"ok": true, "id": best_id, "kind": kind2, "meat": int(spec["meat"]), "hide": int(spec["hide"])}
+
+
+## نزدیک‌ترین طعمهٔ مجاز شکار در شعاع reach از pos (بدون توجه به سلاح): {id (یا null), saw}
+## saw = طعمه‌ای در برد بود ولی محافظت‌شده (گونهٔ کمیاب، توله یا نزدیک باغ‌وحش). مشترک بین بازیکن و NPC شکارچی.
+func pick_game(pos: Vector2, reach: float) -> Dictionary:
+	var counts := {}
+	var zoo_doors: Array = []
+	for oid in god:
+		var k0 := str(god[oid]["kind"])
+		counts[k0] = int(counts.get(k0, 0)) + 1
+	for bid in buildings:
+		if str(buildings[bid]["type"]) == "zoo":
+			zoo_doors.append(door_point(buildings[bid]))
+	var best_id = null
+	var best_d := reach
+	var saw := false
+	for oid in god:
+		var og: Dictionary = god[oid]
+		var kind := str(og["kind"])
+		if not FWConst.HUNT_GAME.has(kind) or float(og.get("young", 0.0)) > 0.0:
+			continue
+		var pp := Vector2(float(og["x"]), float(og["z"]))
+		var d: float = pos.distance_to(pp)
+		if d > reach:
+			continue
+		if int(counts.get(kind, 0)) <= FWConst.HUNT_MIN_PREY:
+			saw = true
+			continue
+		var guarded := false
+		for zd in zoo_doors:
+			if pp.distance_to(zd) <= FWConst.ZOO_RADIUS:
+				guarded = true
+				break
+		if guarded:
+			saw = true
+			continue
+		if d < best_d:
+			best_d = d
+			best_id = oid
+	return {"id": best_id, "saw": saw}
 
 
 ## یک گام دشمنان وحشی. exposed = {نام: Vector2} بازیکنانی که بیرون‌اند و درگیر بازی‌ساز نیستند.
@@ -3088,7 +3095,7 @@ func market_public() -> Dictionary:
 		"wheat": int(floor(float(market["wheat"]))), "flour": int(floor(float(market["flour"]))), "bread": int(floor(float(market["bread"]))),
 		"egg_price": snappedf(float(prices["egg"]), 0.01), "milk_price": snappedf(float(prices["milk"]), 0.01),
 		"flour_price": snappedf(float(prices["flour"]), 0.01), "cheese_price": snappedf(float(prices["cheese"]), 0.01),
-		"egg": int(floor(float(market["egg"]))), "milk": int(floor(float(market["milk"]))), "cheese": int(floor(float(market["cheese"]))),
+		"egg": int(floor(float(market["egg"]))), "milk": int(floor(float(market["milk"]))), "cheese": int(floor(float(market["cheese"]))), "meat": int(floor(float(market["meat"]))),
 	}
 
 
@@ -3353,7 +3360,7 @@ static func from_dict(d: Dictionary):
 	if mk is Dictionary:
 		cs.market = {
 			"wheat": float(mk.get("wheat", 0.0)), "flour": float(mk.get("flour", 0.0)), "bread": float(mk.get("bread", 0.0)),
-			"egg": float(mk.get("egg", 0.0)), "milk": float(mk.get("milk", 0.0)), "cheese": float(mk.get("cheese", 0.0)),
+			"egg": float(mk.get("egg", 0.0)), "milk": float(mk.get("milk", 0.0)), "cheese": float(mk.get("cheese", 0.0)), "meat": float(mk.get("meat", 0.0)),
 		}
 	var pr = d.get("prices", {})
 	if pr is Dictionary:

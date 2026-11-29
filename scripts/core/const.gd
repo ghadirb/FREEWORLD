@@ -181,7 +181,9 @@ const FAMILY_CHILD_MAX := 2
 const FAMILY_GROW_DAYS := 8       # روز تا بالغ شدن
 const NPC_MAX := 24             # سقف کل NPCها (برای گوشی‌های ضعیف)؛ شامل انسان‌هایی که مدیر می‌گذارد
 # ساکنان خانه‌ها (روستاهای آماده + مهاجران خانه‌های بازیکن)
-const RESIDENT_JOBS := ["farmer", "baker", "miner", "seller"]
+const RESIDENT_JOBS := ["farmer", "baker", "miner", "seller", "hunter"]
+const HUNTER_RANGE := 60.0            # شکارچی روستا تا این فاصله از خانه‌اش دنبال شکار می‌رود
+const RESIDENT_HUNTER_MEAT := 3.0     # گوشتی که شکارچی از هر شکار به بازار می‌آورد
 const VILLAGER_MAX := 32              # سقف ساکنان روستاهای آماده (جدا از NPC_MAX)
 const MIGRANT_FOOD_MIN := 4.0         # حداقل غذای بازار برای آمدن مهاجر (هر نفر)
 const MIGRANT_MAX_PER_DAY := 1

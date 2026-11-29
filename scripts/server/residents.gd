@@ -5,7 +5,7 @@ extends RefCounted
 
 const FWConst = preload("res://scripts/core/const.gd")
 
-const FOOD := ["bread", "egg", "milk", "cheese", "wheat"]
+const FOOD := ["bread", "egg", "milk", "cheese", "meat", "wheat"]
 
 
 static func is_villager(npc: Dictionary) -> bool:
@@ -92,6 +92,17 @@ static func work_daily(cs, npc: Dictionary, day: int) -> void:
 			if f >= 2.0:
 				m["flour"] = float(m["flour"]) - f
 				m["bread"] = minf(FWConst.MARKET_MAX_STOCK, float(m["bread"]) + f)
+		"hunter":
+			# شکارچی روستا: یک طعمهٔ مجاز (همان قوانین ایمنی بازیکن) را می‌گیرد و گوشتش را به بازار می‌آورد.
+			var home := Vector2(float(npc.get("vx", npc["x"])), float(npc.get("vz", npc["z"])))
+			var pick: Dictionary = cs.pick_game(home, FWConst.HUNTER_RANGE)
+			if pick["id"] != null:
+				var gid: int = int(pick["id"])
+				var spec: Dictionary = FWConst.HUNT_GAME[str(cs.god[gid]["kind"])]
+				cs.god.erase(gid)
+				cs.hunt_kills.append(gid)
+				var meat: float = float(spec["meat"]) if int(spec["meat"]) > 0 else FWConst.RESIDENT_HUNTER_MEAT
+				m["meat"] = minf(FWConst.MARKET_MAX_STOCK, float(m.get("meat", 0.0)) + meat)
 	_eat(cs)
 
 
@@ -136,6 +147,11 @@ static func _pick_job(cs) -> String:
 			counts[j] = int(counts[j]) + 1
 	var has_farm := false
 	var has_bakery := false
+	var has_game := false
+	for gid in cs.god:
+		if FWConst.HUNT_GAME.has(str(cs.god[gid]["kind"])):
+			has_game = true
+			break
 	for id in cs.buildings:
 		match str(cs.buildings[id]["type"]):
 			"farm": has_farm = true
@@ -147,6 +163,8 @@ static func _pick_job(cs) -> String:
 		if j == "farmer" and not has_farm:
 			c += 1000
 		if j == "baker" and not has_bakery:
+			c += 1000
+		if j == "hunter" and not has_game:
 			c += 1000
 		if c < best_c:
 			best_c = c

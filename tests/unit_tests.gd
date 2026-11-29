@@ -124,6 +124,7 @@ func _init() -> void:
 	test_hunger()
 	test_god_human()
 	test_residents()
+	test_village_hunter()
 	test_attractions()
 	test_species_book()
 	test_autonomous_characters()
@@ -6944,6 +6945,48 @@ func Pers_order() -> Array:
 func Family_check(cs, npc: Dictionary) -> String:
 	var Fam = load("res://scripts/server/family.gd")
 	return str(Fam._check_near(cs, "plain", int(npc["id"]), Vector2(float(npc["x"]), float(npc["z"])))["error"])
+
+
+func test_village_hunter() -> void:
+	print("-- residents: village hunter")
+	var Residents = load("res://scripts/server/residents.gd")
+	check(FWConst.RESIDENT_JOBS.has("hunter"), "hunter is a resident job")
+	var cs = CityState.new(5252)
+	cs.provision_admin("maker", "secret-secret-1", FWConst.ROLE_CITY_ADMIN)
+	var hl := Vector2.ZERO
+	for i in range(0, 800, 4):
+		if cs.world.height_at(float(i) - 300.0, 40.0) > 2.0 and cs.world.height_at(float(i) - 296.0, 40.0) > 2.0:
+			hl = Vector2(float(i) - 300.0, 40.0)
+			break
+	if hl == Vector2.ZERO:
+		return
+	var hunter := {"job": "hunter", "x": hl.x, "z": hl.y - 2.0}
+	Residents.work_daily(cs, hunter, 1)
+	check(float(cs.market["meat"]) == 0.0, "a hunter with no game brings nothing")
+	for k in range(6):
+		cs.god_action("maker", "add", "rabbit", hl.x + 0.6 * float(k), hl.y)
+	cs.market["bread"] = 50.0   # ساکنان اول نان می‌خورند؛ گوشت در بازار می‌ماند
+	var n0: int = cs.god.size()
+	Residents.work_daily(cs, hunter, 2)
+	check(cs.god.size() == n0 - 1 and float(cs.market["meat"]) >= 1.0, "a hunter takes one animal and brings meat to the market")
+	check(not cs.hunt_kills.is_empty(), "the kill is reported so clients refresh")
+	cs.hunt_kills.clear()
+	Residents.work_daily(cs, hunter, 2)
+	check(cs.god.size() == n0 - 1, "the hunter works once per day")
+	for d in range(3, 12):
+		Residents.work_daily(cs, hunter, d)
+	var rabbits := 0
+	for id in cs.god:
+		if str(cs.god[id]["kind"]) == "rabbit":
+			rabbits += 1
+	check(rabbits >= FWConst.HUNT_MIN_PREY, "village hunters never exterminate a species (%d left)" % rabbits)
+	cs.hunt_kills.clear()
+	var back = CityState.from_dict(JSON.parse_string(JSON.stringify(cs.to_dict())))
+	check(back != null and float(back.market["meat"]) == float(cs.market["meat"]), "market meat survives save and load")
+	var cs3 = CityState.new(6303)
+	cs3.creative = true
+	Residents.work_daily(cs3, {"job": "hunter", "x": 0.0, "z": 0.0}, 1)
+	check(float(cs3.market["meat"]) == 0.0, "creative worlds leave the economy alone")
 
 
 func test_residents() -> void:
