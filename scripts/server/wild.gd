@@ -55,6 +55,7 @@ func step(dt: float, players: Array, night: bool, land: Callable, center: Vector
 		if _try_spawn(players, land, center):
 			out["changed"] = true
 	# حرکت و حمله‌ی دشمن‌ها
+	var dropped: Array = []   # بیگانه‌هایی که کشتی‌ها در این گام پایین می‌اندازند
 	for m in mobs:
 		var spec: Dictionary = FWConst.WILD_KINDS[str(m["kind"])]
 		m["cd"] = maxf(float(m["cd"]) - dt, 0.0)
@@ -65,6 +66,11 @@ func step(dt: float, players: Array, night: bool, land: Callable, center: Vector
 		var d: float = (m["p"] as Vector2).distance_to(tp)
 		if d > FWConst.WILD_AGGRO:
 			continue
+		if str(m["kind"]) == "ufo":   # کشتی بالای سر بازیکن بیگانه پایین می‌اندازد
+			m["drop_t"] = float(m.get("drop_t", FWConst.UFO_DROP_EVERY)) - dt
+			if float(m["drop_t"]) <= 0.0:
+				m["drop_t"] = FWConst.UFO_DROP_EVERY
+				dropped.append(m["p"])
 		if d > float(spec["reach"]) * 0.8:
 			var np: Vector2 = (m["p"] as Vector2).move_toward(tp, float(spec["speed"]) * dt)
 			if land.call(np.x, np.y) and np.distance_to(center) > FWConst.WILD_SAFE_RADIUS * 0.5:
@@ -78,6 +84,12 @@ func step(dt: float, players: Array, night: bool, land: Callable, center: Vector
 				out["hurt_fam"].append({"name": str(target["name"]), "amount": amount})   # خانوادهٔ بازیکن (family_guard.gd)
 			else:
 				out["hurt"].append({"name": str(target["name"]), "amount": amount})
+	for dp in dropped:
+		if mobs.size() < FWConst.INVASION_GLOBAL_MAX + FWConst.UFO_MAX:
+			mobs.append({"id": _next_id, "kind": "alien", "p": dp, "hp": int(FWConst.WILD_KINDS["alien"]["hp"]), "cd": 1.0})
+			_next_id += 1
+			out["changed"] = true
+			out["send"] = true
 	# ضربهٔ بازیکن‌ها و شخصیت‌های مدافع
 	var strikers: Array = players
 	if not chars.is_empty():
@@ -93,6 +105,8 @@ func step(dt: float, players: Array, night: bool, land: Callable, center: Vector
 		var idx := -1
 		var best: float = float(pl.get("range", FWConst.PLAYER_ATTACK_RANGE))
 		for j in mobs.size():
+			if bool(FWConst.WILD_KINDS[str(mobs[j]["kind"])].get("air", false)):
+				continue   # کشتی در آسمان است؛ فقط موشک
 			var dd: float = (mobs[j]["p"] as Vector2).distance_to(pl["pos"])
 			if dd < best:
 				best = dd
@@ -164,6 +178,8 @@ func _try_spawn(players: Array, land: Callable, center: Vector2) -> bool:
 	if sp.distance_to(center) < FWConst.WILD_SAFE_RADIUS or not land.call(sp.x, sp.y):
 		return false
 	var kind := _pick_kind()
+	if kind == "ufo" and count_kind("ufo") >= FWConst.UFO_MAX:
+		kind = "alien"
 	var spec: Dictionary = FWConst.WILD_KINDS[kind]
 	mobs.append({"id": _next_id, "kind": kind, "p": sp, "hp": int(spec["hp"]), "cd": 1.0})
 	_next_id += 1
@@ -173,10 +189,43 @@ func _try_spawn(players: Array, land: Callable, center: Vector2) -> bool:
 ## نوع دشمن زایش: هجوم = فقط بیگانه (گاهی غول)؛ اقلیم فضایی = بیگانه یا غول (گرگ نیست)؛ جاهای دیگر گرگ و غول.
 func _pick_kind() -> String:
 	if invasion:
-		return "alien" if rng.randf() < 0.85 else "ghoul"
+		var r: float = rng.randf()
+		if r < FWConst.UFO_CHANCE:
+			return "ufo"
+		return "alien" if r < 0.85 else "ghoul"
 	if space:
 		return "alien" if rng.randf() < FWConst.SPACE_NIGHT_ALIEN_CHANCE else "ghoul"
 	return "ghoul" if rng.randf() < 0.35 else "wolf"
+
+
+func count_kind(kind: String) -> int:
+	var n := 0
+	for m in mobs:
+		if str(m["kind"]) == kind:
+			n += 1
+	return n
+
+
+## موشک (پروتکل ۶۴): نزدیک‌ترین کشتی در برد را می‌زند. {hit: bool, killed: bool, hp: int, money, drop}.
+func missile(pos: Vector2, max_range: float, dmg: int) -> Dictionary:
+	var best := -1
+	var bd := INF
+	for i in mobs.size():
+		if str(mobs[i]["kind"]) != "ufo":
+			continue
+		var d: float = (mobs[i]["p"] as Vector2).distance_to(pos)
+		if d <= max_range and d < bd:
+			bd = d
+			best = i
+	if best < 0:
+		return {"hit": false}
+	var m: Dictionary = mobs[best]
+	m["hp"] = int(m["hp"]) - dmg
+	if int(m["hp"]) > 0:
+		return {"hit": true, "killed": false, "hp": int(m["hp"])}
+	var spec: Dictionary = FWConst.WILD_KINDS["ufo"]
+	mobs.remove_at(best)
+	return {"hit": true, "killed": true, "hp": 0, "money": int(spec["money"]), "drop": str(spec["drop"])}
 
 
 ## قالب فشرده برای کلاینت: [[id, نوع، x، z، hp]]

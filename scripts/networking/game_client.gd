@@ -608,6 +608,20 @@ func on_train(code: int) -> void:
 	train_changed.emit()
 
 
+func fire_missile() -> void:
+	if is_logged_in:
+		_tx("c2s_missile", [])
+
+
+## کشتی بیگانهٔ زنده‌ای در آسمان هست؟
+func ufo_count() -> int:
+	var n := 0
+	for m in wild:
+		if str(m[1]) == "ufo":
+			n += 1
+	return n
+
+
 func toggle_train() -> void:
 	if is_logged_in:
 		_tx("c2s_train", [])

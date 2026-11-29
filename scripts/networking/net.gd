@@ -369,6 +369,12 @@ func s2c_horse(on: bool) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func c2s_missile() -> void:
+	if server:
+		server.on_missile(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func c2s_train() -> void:
 	if server:
 		server.on_train(multiplayer.get_remote_sender_id())

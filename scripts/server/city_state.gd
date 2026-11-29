@@ -1599,6 +1599,27 @@ func fire_hurt(dt: float, exposed: Dictionary) -> Dictionary:
 	return out
 
 
+## دفاع موشکی (پروتکل ۶۴): یک موشک (MISSILE_IRON آهن) به نزدیک‌ترین کشتی بیگانه در برد. خطا: missile_no_ship | missile_need_iron.
+func fire_missile(player_name: String, pos: Vector2) -> Dictionary:
+	if creative or not accounts.has(player_name):
+		return {"ok": false, "error": "missile_no_ship"}
+	var acc: Dictionary = accounts[player_name]
+	if wild.count_kind("ufo") == 0:
+		return {"ok": false, "error": "missile_no_ship"}
+	if int(acc["inv"].get("iron", 0)) < FWConst.MISSILE_IRON:
+		return {"ok": false, "error": "missile_need_iron"}
+	var r: Dictionary = wild.missile(pos, FWConst.MISSILE_RANGE, FWConst.MISSILE_DAMAGE)
+	if not bool(r["hit"]):
+		return {"ok": false, "error": "missile_no_ship"}   # کشتی هست ولی دور از برد
+	acc["inv"]["iron"] = int(acc["inv"]["iron"]) - FWConst.MISSILE_IRON
+	if bool(r["killed"]):
+		acc["money"] = int(acc["money"]) + int(r["money"])
+		if str(r["drop"]) != "":
+			_inv_add(acc, str(r["drop"]), 1)
+		_log(player_name, "ufo_down", {"money": int(r["money"])})
+	return {"ok": true, "killed": bool(r["killed"]), "hp": int(r["hp"]), "money": int(r.get("money", 0))}
+
+
 func nfire_flat() -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for key in nfire:

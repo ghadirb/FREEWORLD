@@ -1,7 +1,7 @@
 extends RefCounted
 ## ثابت‌های مشترک بین سرور و کلاینت.
 
-const PROTOCOL_VERSION := 63
+const PROTOCOL_VERSION := 64
 # ترافیک شبکه با DTLS رمز می‌شود (نسخهٔ ۴ به بعد). فقط برای عیب‌یابی خاموش شود.
 const USE_DTLS := true
 const DEFAULT_PORT := 7777
@@ -613,6 +613,8 @@ const WILD_KINDS := {
 	"warden": {"hp": 14, "speed": 2.3, "dmg": 14.0, "cd": 1.8, "reach": 1.8, "money": 120, "drop": "gold", "drop_chance": 1.0},
 	"ghoul": {"hp": 6, "speed": 2.3, "dmg": 11.0, "cd": 1.6, "reach": 1.5, "money": 18, "drop": "iron", "drop_chance": 0.3},
 	"alien": {"hp": 5, "speed": 3.2, "dmg": 9.0, "cd": 1.3, "reach": 1.6, "money": 30, "drop": "iron", "drop_chance": 0.4},
+	# کشتی بیگانه (پروتکل ۶۴): در آسمان شناور است ("air": با شمشیر نمی‌شود زدش، فقط موشک)، از ~۹ متری پرتو می‌زند و بیگانه پایین می‌اندازد.
+	"ufo": {"hp": 30, "speed": 2.0, "dmg": 7.0, "cd": 5.0, "reach": 11.0, "money": 250, "drop": "gem", "drop_chance": 1.0, "air": true},
 }
 # جنگ فضایی (docs/SPACE_WAR.md): «هجوم بیگانگان» حادثهٔ مدیر است و در هر جهان غیرخلاقانه (زمین، سیارهٔ ساختنی، جهان آماده) کار می‌کند؛
 # روی ماه و مریخ بیگانگان شب‌ها هم خودبه‌خود می‌آیند. شخصیت‌های مستقل با همان منطق دشمن شبانه فرار، پناه یا دفاع می‌کنند.
@@ -620,6 +622,15 @@ const SPACE_CLIMATES := ["moon", "mars"]
 const INVASION_SPAWN_EVERY := 2.5
 const INVASION_PER_PLAYER := 4
 const INVASION_GLOBAL_MAX := 18
+const UFO_CHANCE := 0.08             # احتمال زایش کشتی به‌جای بیگانه در هجوم
+const UFO_MAX := 2                   # بیشینهٔ کشتی هم‌زمان در جهان
+const UFO_DROP_EVERY := 9.0          # هر چند ثانیه کشتی یک بیگانه پایین می‌اندازد
+const UFO_ALTITUDE := 7.0            # ارتفاع نمایش کشتی (فقط ظاهر)
+## دفاع موشکی: «موشک» از آهن ساخته می‌شود و فقط به کشتی بیگانه می‌خورد.
+const MISSILE_RANGE := 45.0
+const MISSILE_DAMAGE := 10
+const MISSILE_IRON := 1
+const MISSILE_COOLDOWN_MS := 1200
 const SPACE_NIGHT_ALIEN_CHANCE := 0.5
 # سیاه‌چال‌های معدن: نگهبانان همیشگی (بی‌ارتباط با شب و روز)، نگهبان گنج‌ها و یک «نگهبان بزرگ» در عمیق‌ترین نقطه.
 const CAVE_MOBS := 6                 # اسکلت‌های پراکنده (علاوه بر نگهبان صندوق‌ها و نگهبان بزرگ)

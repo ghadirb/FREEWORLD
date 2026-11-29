@@ -39,7 +39,7 @@ const LOCAL_PID := 1
 const LOCAL_METHODS := [
 	"c2s_login", "c2s_move", "c2s_place", "c2s_remove", "c2s_collect",
 	"c2s_chat", "c2s_set_role", "c2s_get_audit", "c2s_job", "c2s_set_world", "c2s_enter", "c2s_leave",
-	"c2s_place_block", "c2s_remove_block", "c2s_paint_block", "c2s_build_region", "c2s_paste", "c2s_bp_save", "c2s_bp_op", "c2s_arena_create", "c2s_arena_edit", "c2s_arena_import", "c2s_arena_op", "c2s_civ", "c2s_undo", "c2s_gather", "c2s_dig", "c2s_fill", "c2s_craft", "c2s_trade", "c2s_offer", "c2s_offer_answer", "c2s_npc", "c2s_npc_sell", "c2s_npc_family", "c2s_ride_upgrade", "c2s_feed_animal", "c2s_species_book", "c2s_voyage", "c2s_voyage_arrive", "c2s_rocket_build", "c2s_ai_spawn", "c2s_ai_creator", "c2s_ai_watch", "c2s_npc_buy", "c2s_furn_place", "c2s_furn_remove", "c2s_minigame_start", "c2s_race_start", "c2s_grace", "c2s_boat", "c2s_horse", "c2s_train", "c2s_car", "c2s_fish", "c2s_disaster", "c2s_god",
+	"c2s_place_block", "c2s_remove_block", "c2s_paint_block", "c2s_build_region", "c2s_paste", "c2s_bp_save", "c2s_bp_op", "c2s_arena_create", "c2s_arena_edit", "c2s_arena_import", "c2s_arena_op", "c2s_civ", "c2s_undo", "c2s_gather", "c2s_dig", "c2s_fill", "c2s_craft", "c2s_trade", "c2s_offer", "c2s_offer_answer", "c2s_npc", "c2s_npc_sell", "c2s_npc_family", "c2s_ride_upgrade", "c2s_feed_animal", "c2s_species_book", "c2s_voyage", "c2s_voyage_arrive", "c2s_rocket_build", "c2s_ai_spawn", "c2s_ai_creator", "c2s_ai_watch", "c2s_npc_buy", "c2s_furn_place", "c2s_furn_remove", "c2s_minigame_start", "c2s_race_start", "c2s_grace", "c2s_boat", "c2s_horse", "c2s_train", "c2s_missile", "c2s_car", "c2s_fish", "c2s_disaster", "c2s_god",
 	"c2s_mine_enter", "c2s_mine_leave", "c2s_mine_gather", "c2s_book", "c2s_quest",
 ]
 
@@ -561,6 +561,40 @@ func on_horse(pid: int) -> void:
 	p["horse"] = true
 	_send(pid, "s2c_horse", true)
 	_dirty = true
+
+
+## دفاع موشکی (پروتکل ۶۴): یک موشک به نزدیک‌ترین کشتی بیگانه در برد؛ هزینه آهن، کمی تأخیر بین شلیک‌ها.
+func on_missile(pid: int) -> void:
+	var p := _player_of(pid)
+	if p.is_empty():
+		return
+	if not _allow_action(p):
+		_notice(pid, "rate_limited")
+		return
+	if _indoors(p) or str(p.get("mine", "")) != "":
+		_notice(pid, "missile_no_sky")
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - int(p.get("missile_t", -100000)) < FWConst.MISSILE_COOLDOWN_MS:
+		_notice(pid, "missile_cd")
+		return
+	var pos: Vector3 = p["pos"]
+	var res: Dictionary = cs.fire_missile(p["name"], Vector2(pos.x, pos.z))
+	if not bool(res["ok"]):
+		_notice(pid, str(res["error"]))
+		return
+	p["missile_t"] = now
+	_push_inv(pid, p["name"])
+	if bool(res["killed"]):
+		_send(pid, "s2c_money", cs.money_of(p["name"]))
+		_notice(pid, "ufo_down", {"money": int(res["money"])})
+		_dirty = true
+	else:
+		_notice(pid, "missile_hit", {"hp": int(res["hp"])})
+	var wl: Array = cs.wild.public()
+	for q in _auth_peers():
+		if str(peers[q].get("mine", "")) == "":
+			_send(q, "s2c_wild", wl)
 
 
 ## قطار (پروتکل ۶۳): نزدیک واگن بایستید و دکمهٔ «قطار» را بزنید؛ تا پیاده شدن، جای شما را سرور از ساعت قطار می‌گذارد.

@@ -2032,6 +2032,14 @@ func _sync_wild() -> void:
 		wd.add_box(Vector3(0, 2.9, 0), Vector3(1.0, 0.9, 0.9), Color("353944"))
 		wd.add_box(Vector3(0, 2.95, 0.46), Vector3(0.7, 0.14, 0.05), Color("ff3b30"))
 		_wild_meshes["warden"] = wd.build()
+		var uf := MeshBuilder.new()   # کشتی بیگانه: بشقاب نقره‌ای با گنبد سبز و چراغ‌های زیرین
+		uf.add_box(Vector3(0, 0.0, 0), Vector3(3.6, 0.35, 3.6), Color("aab4c4"))
+		uf.add_box(Vector3(0, 0.3, 0), Vector3(2.2, 0.35, 2.2), Color("7f8ba0"))
+		uf.add_box(Vector3(0, 0.75, 0), Vector3(1.3, 0.5, 1.3), Color("7be8b8"))
+		uf.add_box(Vector3(-1.2, -0.25, 0), Vector3(0.3, 0.15, 0.3), Color("ffe36b"))
+		uf.add_box(Vector3(1.2, -0.25, 0), Vector3(0.3, 0.15, 0.3), Color("ffe36b"))
+		uf.add_box(Vector3(0, -0.25, 1.2), Vector3(0.3, 0.15, 0.3), Color("ffe36b"))
+		_wild_meshes["ufo"] = uf.build()
 	var alive: Dictionary = {}
 	for m in client.wild:
 		var id: int = int(m[0])
@@ -2069,7 +2077,10 @@ func _update_wild(dt: float) -> void:
 		var dir := Vector2(tgt.x - cur.x, tgt.z - cur.z)
 		if dir.length() > 0.05:
 			n.rotation.y = atan2(dir.x, dir.y)
-		n.position = Vector3(nx, tgt.y if client.mine_id != "" else world.height_at(nx, nz), nz)
+		var ny: float = tgt.y if client.mine_id != "" else world.height_at(nx, nz)
+		if str(m[1]) == "ufo":
+			ny += FWConst.UFO_ALTITUDE + sin(Time.get_ticks_msec() / 400.0 + float(m[0])) * 0.4   # شناور در آسمان
+		n.position = Vector3(nx, ny, nz)
 
 
 func _update_foes(dt: float) -> void:

@@ -87,6 +87,7 @@ func _init() -> void:
 	test_train_ride()
 	test_fire_escape()
 	test_family_guard()
+	test_alien_ships()
 	test_group_race()
 	test_boat()
 	test_god_tools()
@@ -3391,6 +3392,56 @@ func test_civilization() -> void:
 	var d2: Dictionary = cs.to_dict()
 	check(d2.has("civ") and d2["civ"]["items"].size() == 1, "civ is part of the city save")
 	check(FWConst.PROTOCOL_VERSION >= 45, "protocol bumped for the civilization message")
+
+
+func test_alien_ships() -> void:
+	print("-- alien ships and missile defense")
+	var Wild = load("res://scripts/server/wild.gd")
+	var land := func(_x: float, _z: float) -> bool: return true
+	var me := {"name": "hero", "pos": Vector2(200.0, 200.0), "dmg": 5, "armor": 0.0}
+	# زایش: در هجوم کشتی می‌آید ولی هیچ‌وقت بیشتر از UFO_MAX
+	var w = Wild.new()
+	w.rng.seed = 11
+	w.invasion = true
+	var seen_ufo := false
+	for i in range(400):
+		w.step(1.0, [me], true, land, Vector2(0, 0), true)
+		seen_ufo = seen_ufo or w.count_kind("ufo") > 0
+	check(seen_ufo, "alien ships do appear during an invasion")
+	check(w.count_kind("ufo") <= FWConst.UFO_MAX, "ship count stays within the cap")
+	# هم در زمین عادی (شب بدون هجوم) کشتی نمی‌آید
+	var w2 = Wild.new()
+	w2.rng.seed = 5
+	for i in range(300):
+		w2.step(1.0, [me], true, land, Vector2(0, 0), true)
+	check(w2.count_kind("ufo") == 0, "no ships on an ordinary night")
+	# شمشیر به کشتی نمی‌خورد؛ کشتی بیگانه پایین می‌اندازد
+	var w3 = Wild.new()
+	w3.mobs.append({"id": 1, "kind": "ufo", "p": Vector2(200.5, 200.0), "hp": 30, "cd": 99.0, "drop_t": 0.5})
+	var near_me := {"name": "hero", "pos": Vector2(200.0, 200.0), "dmg": 1, "armor": 0.0, "range": 3.0, "cd": 0.1}
+	w3.step(1.0, [near_me], true, land, Vector2(0, 0), true)
+	check(w3.count_kind("ufo") == 1 and int(w3.mobs[0]["hp"]) == 30, "melee cannot hit a ship in the sky")
+	check(w3.count_kind("alien") >= 1, "a ship drops an alien over the player")
+	# موشک
+	var r1: Dictionary = w3.missile(Vector2(200.0, 200.0), FWConst.MISSILE_RANGE, FWConst.MISSILE_DAMAGE)
+	check(bool(r1["hit"]) and not bool(r1["killed"]) and int(r1["hp"]) == 20, "a missile damages the ship")
+	check(not bool(w3.missile(Vector2(900.0, 900.0), FWConst.MISSILE_RANGE, FWConst.MISSILE_DAMAGE)["hit"]), "a ship out of range is not hit")
+	# مسیر کامل در CityState: آهن، برد، سرنگونی و پاداش
+	var cs = CityState.new(31337)
+	cs.authenticate("hero", "")
+	var ufo_pos := Vector2(120.0, 120.0)
+	check(not bool(cs.fire_missile("hero", ufo_pos)["ok"]) and str(cs.fire_missile("hero", ufo_pos)["error"]) == "missile_no_ship", "no ship: no missile")
+	cs.wild.mobs.append({"id": 7, "kind": "ufo", "p": ufo_pos, "hp": 20, "cd": 99.0})
+	check(str(cs.fire_missile("hero", ufo_pos)["error"]) == "missile_need_iron", "a missile needs iron")
+	cs.accounts["hero"]["inv"]["iron"] = 5
+	var m0: int = int(cs.accounts["hero"]["money"])
+	var f1: Dictionary = cs.fire_missile("hero", ufo_pos)
+	check(bool(f1["ok"]) and not bool(f1["killed"]) and int(cs.accounts["hero"]["inv"]["iron"]) == 4, "the first missile costs one iron and wounds the ship")
+	var f2: Dictionary = cs.fire_missile("hero", ufo_pos)
+	check(bool(f2["ok"]) and bool(f2["killed"]) and cs.wild.count_kind("ufo") == 0, "the second missile shoots it down")
+	check(int(cs.accounts["hero"]["money"]) == m0 + int(FWConst.WILD_KINDS["ufo"]["money"]) and int(cs.accounts["hero"]["inv"].get("gem", 0)) == 1, "a downed ship pays coins and a gem")
+	check(str(cs.fire_missile("hero", Vector2(900.0, 900.0))["error"]) == "missile_no_ship", "nothing left to shoot")
+	check(FWConst.PROTOCOL_VERSION >= 64, "protocol bumped for alien ships")
 
 
 func test_family_guard() -> void:

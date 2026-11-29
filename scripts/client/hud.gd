@@ -149,6 +149,7 @@ var _boat_btn: Button
 var _fish_btn: Button
 var _horse_btn: Button
 var _train_btn: Button
+var _missile_btn: Button
 var _car_btn: Button
 var _shop_btn: Button
 var _side_scroll: ScrollContainer
@@ -489,6 +490,10 @@ func _build_side_buttons() -> void:
 	_train_btn = UiTheme.button(Loc.t("train"), SIDE_BTN)
 	_train_btn.pressed.connect(func(): Sfx.play(self, "click"); client.toggle_train())
 	client.train_changed.connect(_on_train_changed)
+	_missile_btn = UiTheme.button(Loc.t("missile"), SIDE_BTN)
+	_missile_btn.pressed.connect(func(): Sfx.play(self, "click"); client.fire_missile())
+	_missile_btn.visible = false
+	client.wild_changed.connect(_refresh_missile_btn)
 	_car_btn = UiTheme.button(Loc.t("car"), SIDE_BTN)
 	_car_btn.pressed.connect(func(): Sfx.play(self, "click"); client.toggle_car())
 	client.car_changed.connect(_on_car_changed)
@@ -520,7 +525,7 @@ func _build_side_buttons() -> void:
 	_place(_jump_btn, 1.0, 1.0, SIDE_W + 28.0, 40.0)   # پرش روی دکمهٔ «پرواز» می‌افتاد؛ حالا کنار ستون است
 	_interactive.append(_jump_btn)
 	view.fly_changed.connect(func(on: bool): _fly_btn.text = Loc.t("land") if on else Loc.t("fly"); _fly_pad.visible = on)
-	for b in [_mode_btn, _view_btn, _build_btn, _tools_btn, _inv_btn, chat_btn, _admin_btn, _space_btn, _god_btn, _ai_btn, _mg_btn, _arena_btn, _race_btn, _book_btn, _boat_btn, _horse_btn, _train_btn, _car_btn, _fish_btn, _fly_btn, menu_btn]:
+	for b in [_mode_btn, _view_btn, _build_btn, _tools_btn, _inv_btn, chat_btn, _admin_btn, _space_btn, _god_btn, _ai_btn, _mg_btn, _arena_btn, _race_btn, _book_btn, _boat_btn, _horse_btn, _train_btn, _missile_btn, _car_btn, _fish_btn, _fly_btn, menu_btn]:
 		b.add_theme_font_size_override("font_size", 19)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(b)
@@ -1643,6 +1648,11 @@ func _on_horse_changed() -> void:
 	_horse_btn.text = Loc.t("horse_leave") if client.mounted else Loc.t("horse")
 	_fly_btn.visible = view.mode == "life" and client.creative and not client.boating and not client.mounted and not client.driving
 	_jump_btn.visible = view.can_hop()
+
+
+## دکمهٔ موشک فقط وقتی کشتی بیگانه‌ای در آسمان هست (و در حالت زندگی) دیده می‌شود.
+func _refresh_missile_btn() -> void:
+	_missile_btn.visible = view.mode == "life" and client.ufo_count() > 0
 
 
 func _on_train_changed() -> void:
@@ -3147,6 +3157,12 @@ func _on_notice(code: String, args: Dictionary) -> void:
 		"gear_made":
 			Sfx.play(self, "place")
 			toast(Loc.fmt("msg_gear_made", [Loc.t("craft_" + str(args["item"]))]), Color("c8f08a"))
+		"missile_hit":
+			Sfx.play(self, "place")
+			toast(Loc.fmt("msg_missile_hit", [int(args.get("hp", 0))]), Color("8fd8ff"))
+		"ufo_down":
+			Sfx.play(self, "coin")
+			toast(Loc.fmt("msg_ufo_down", [int(args.get("money", 0))]), Color("c8f08a"))
 		"fire_near":
 			Sfx.play(self, "error")
 			toast(Loc.t("msg_fire_near"), Color("ffb36b"))
@@ -3333,6 +3349,7 @@ func _on_mode_changed(_m: String) -> void:
 	_fish_btn.visible = view.mode == "life"
 	_horse_btn.visible = view.mode == "life"
 	_train_btn.visible = view.mode == "life"
+	_refresh_missile_btn()
 	_car_btn.visible = view.mode == "life"
 	_refresh_role()
 	if view.mode == "world":

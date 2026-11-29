@@ -816,6 +816,27 @@ func _run() -> void:
 		server.cs.world_time = night_t
 		fw["spouse_of"] = ""
 		server.peers[1]["pos"] = hs
+		# کشتی بیگانه و دفاع موشکی (پروتکل ۶۴)
+		server.cs.accounts["hosty"]["inv"]["iron"] = 3
+		var gem0: int = int(server.cs.accounts["hosty"]["inv"].get("gem", 0))
+		c.fire_missile()
+		await create_timer(0.3).timeout
+		ok(int(server.cs.accounts["hosty"]["inv"]["iron"]) == 3, "no alien ship: the missile is not spent")
+		server.cs.world_time = 23.0 * 3600.0   # کشتی فقط شب/هجوم می‌ماند
+		server.cs.wild.mobs.append({"id": 9902, "kind": "ufo", "p": Vector2(hs.x + 10.0, hs.z), "hp": 20, "cd": 99.0})
+		ok(await wait_until(func(): return c.ufo_count() == 1, 3.0), "the ship list reaches the client")
+		c.fire_missile()
+		await create_timer(0.4).timeout
+		ok(int(server.cs.accounts["hosty"]["inv"]["iron"]) == 2 and server.cs.wild.count_kind("ufo") == 1, "the first missile wounds the ship and costs iron")
+		c.fire_missile()   # بلافاصله: هنوز آماده نیست
+		await create_timer(0.3).timeout
+		ok(int(server.cs.accounts["hosty"]["inv"]["iron"]) == 2, "missiles have a short cooldown")
+		await create_timer(1.2).timeout
+		c.fire_missile()
+		await create_timer(0.4).timeout
+		ok(server.cs.wild.count_kind("ufo") == 0 and int(server.cs.accounts["hosty"]["inv"].get("gem", 0)) == gem0 + 1, "the second missile shoots the ship down and pays a gem")
+		server.cs.wild.mobs.clear()
+		server.cs.world_time = night_t
 	c.toggle_car()
 	await create_timer(0.3).timeout
 	ok(not c.driving, "no driving without a car")
