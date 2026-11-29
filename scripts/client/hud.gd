@@ -3000,6 +3000,7 @@ func _equip_vehicle_skin(id: String) -> void:
 		return
 	Settings.set_value("vehicle_look", res["look"])
 	view.my_avatar.apply_vehicle_look(res["look"])
+	view.apply_train_look(res["look"])
 	Sfx.play(self, "click")
 	_fill_wardrobe()
 

@@ -5,9 +5,9 @@ extends RefCounted
 ## ظاهر ذخیره‌شده: {car, boat, horse} ← شناسهٔ ظاهر. ناشناخته یا وسیلهٔ اشتباه به پیش‌فرض برمی‌گردد.
 ## متن‌ها در Loc: skin_<id>، veh_<vehicle>، vpack_<pack>.
 
-const VEHICLES := ["car", "boat", "horse"]
+const VEHICLES := ["car", "boat", "horse", "train"]
 
-## color = رنگ اصلی (رنگ بدنه / چوب / پوست)، accent = رنگ دوم (قلمرو تیره‌تر: لبهٔ قایق / یال و پای اسب / زین).
+## color = رنگ اصلی (رنگ بدنه / چوب / پوست / لوکوموتیو)، accent = رنگ دوم (لبهٔ قایق / یال و پای اسب / واگن‌های قطار).
 const ITEMS := [
 	{"id": "car_red", "vehicle": "car", "color": "c0392b"},
 	{"id": "car_blue", "vehicle": "car", "color": "2f6fd0"},
@@ -19,13 +19,17 @@ const ITEMS := [
 	{"id": "boat_white", "vehicle": "boat", "color": "e8eef2", "accent": "9fb0bd"},
 	{"id": "boat_pirate", "vehicle": "boat", "color": "2b2b33", "accent": "7a1f1f", "pack": "racer"},
 	{"id": "boat_royal", "vehicle": "boat", "color": "2a4fa0", "accent": "e8c24a", "pack": "racer"},
+	{"id": "train_classic", "vehicle": "train", "color": "b3392f", "accent": "3d6ea8"},
+	{"id": "train_green", "vehicle": "train", "color": "2f7d4a", "accent": "e6e0cf"},
+	{"id": "train_express", "vehicle": "train", "color": "1d1d24", "accent": "e8c24a", "pack": "racer"},
+	{"id": "train_neon", "vehicle": "train", "color": "17b8d8", "accent": "3dffb0", "pack": "racer"},
 	{"id": "horse_brown", "vehicle": "horse", "color": "8b5a2b", "accent": "3b2412"},
 	{"id": "horse_white", "vehicle": "horse", "color": "f1eee6", "accent": "b8b2a4"},
 	{"id": "horse_black", "vehicle": "horse", "color": "26262c", "accent": "0e0e12", "pack": "racer"},
 	{"id": "horse_golden", "vehicle": "horse", "color": "d9a93a", "accent": "8a5f12", "pack": "racer"},
 ]
 const PACKS := ["racer"]
-const DEFAULTS := {"car": "car_red", "boat": "boat_wood", "horse": "horse_brown"}
+const DEFAULTS := {"car": "car_red", "boat": "boat_wood", "horse": "horse_brown", "train": "train_classic"}
 
 
 static func item(id: String) -> Dictionary:

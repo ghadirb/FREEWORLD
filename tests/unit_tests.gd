@@ -3509,6 +3509,7 @@ func test_vehicle_skins_and_shop() -> void:
 	check(str(VehicleSkins.equip(VehicleSkins.default_look(), "car_flame", only_free)["error"]) == "locked_item", "a locked vehicle look cannot be used")
 	check(str(VehicleSkins.equip(VehicleSkins.default_look(), "nope", open_all)["error"]) == "bad_item", "an unknown vehicle look cannot be used")
 	var col: Dictionary = VehicleSkins.colors({"horse": "horse_golden"}, "horse")
+	check(VehicleSkins.colors({"train": "train_express"}, "train")["accent"] == Color("e8c24a") and VehicleSkins.VEHICLES.has("train"), "the train has looks and its wagon color comes from accent")
 	check(col["color"] == Color("d9a93a") and col["accent"] == Color("8a5f12"), "colors come from the chosen look")
 	check(VehicleSkins.colors({}, "car")["color"] == Color("c0392b"), "the default car keeps the original red")
 	# قفل‌بازی

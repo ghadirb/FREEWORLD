@@ -186,6 +186,7 @@ func setup(game_client, quality_level: int) -> void:
 	add_child(my_avatar)
 	my_avatar.setup(client.my_name, Avatar.color_for(client.my_name), false, Cosmetics.sanitize(ClientSettings.get_value("look", {})))
 	my_avatar.vehicle_look = VehicleSkins.sanitize(ClientSettings.get_value("vehicle_look", {}))
+	train_look = my_avatar.vehicle_look
 	my_avatar.teleport_to(my_pos)
 	my_avatar.label.modulate = Color("ffe9a6")
 	cam.set_life_focus(my_pos)
@@ -1855,6 +1856,32 @@ func _sync_god() -> void:
 
 
 ## قطار خودکار: موقعیت از چیدمان ریل‌ها و ساعت مشترک سرور محاسبه می‌شود (بدون ارسال موقعیت).
+## قطارها شیء مشترک جهان‌اند؛ ظاهرشان فقط روی دستگاه خود بازیکن عوض می‌شود (docs/MONETIZATION.md A2b).
+var train_look: Dictionary = VehicleSkins.default_look()
+
+
+func _make_train_meshes() -> void:
+	var tc: Dictionary = VehicleSkins.colors(train_look, "train")
+	var a := MeshBuilder.new()
+	a.add_box(Vector3(0, 0.55, 0), Vector3(0.9, 0.6, 1.5), tc["color"])
+	a.add_box(Vector3(0, 1.05, -0.35), Vector3(0.8, 0.5, 0.6), Color("ece3d0"))
+	a.add_box(Vector3(0, 1.0, 0.4), Vector3(0.3, 0.5, 0.3), Color("3a3a40"))
+	_train_mesh_loco = a.build()
+	var b := MeshBuilder.new()
+	b.add_box(Vector3(0, 0.55, 0), Vector3(0.9, 0.6, 1.3), tc["accent"])
+	b.add_box(Vector3(0, 0.95, 0), Vector3(0.8, 0.2, 1.1), Color("d9b45a"))
+	_train_mesh_wagon = b.build()
+
+
+## ظاهر قطار را عوض می‌کند و قطارهای موجود را همان لحظه بازسازی می‌کند.
+func apply_train_look(look: Dictionary) -> void:
+	train_look = VehicleSkins.sanitize(look)
+	_make_train_meshes()
+	for grp in train_nodes:
+		for k in range(grp.size()):
+			grp[k].mesh = _train_mesh_loco if k == 0 else _train_mesh_wagon
+
+
 func _sync_trains() -> void:
 	var lines: Array = client.mirror.train_lines()
 	if lines.size() != _train_line_count or train_nodes.size() != lines.size():
@@ -1864,15 +1891,7 @@ func _sync_trains() -> void:
 		train_nodes.clear()
 		_train_line_count = lines.size()
 		if _train_mesh_loco == null:
-			var a := MeshBuilder.new()
-			a.add_box(Vector3(0, 0.55, 0), Vector3(0.9, 0.6, 1.5), Color("b3392f"))
-			a.add_box(Vector3(0, 1.05, -0.35), Vector3(0.8, 0.5, 0.6), Color("ece3d0"))
-			a.add_box(Vector3(0, 1.0, 0.4), Vector3(0.3, 0.5, 0.3), Color("3a3a40"))
-			_train_mesh_loco = a.build()
-			var b := MeshBuilder.new()
-			b.add_box(Vector3(0, 0.55, 0), Vector3(0.9, 0.6, 1.3), Color("3d6ea8"))
-			b.add_box(Vector3(0, 0.95, 0), Vector3(0.8, 0.2, 1.1), Color("d9b45a"))
-			_train_mesh_wagon = b.build()
+			_make_train_meshes()
 		if _god_mat == null:
 			_god_mat = MeshBuilder.material()
 		for _i in range(lines.size()):
