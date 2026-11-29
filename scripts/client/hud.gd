@@ -2801,6 +2801,15 @@ func _build_admin_panel() -> void:
 		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rb.pressed.connect(func(): client.set_world("resource_speed", rsp))
 		rsrow.add_child(rb)
+	v.add_child(_label(Loc.t("law_creature_mode"), 22, Color("c8f08a")))
+	var cmrow := HBoxContainer.new()
+	cmrow.add_theme_constant_override("separation", 8)
+	v.add_child(cmrow)
+	for cm in FWConst.CREATURE_MODES:
+		var cmb := UiTheme.button(Loc.t("creature_" + cm), Vector2(0, 56))
+		cmb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cmb.pressed.connect(func(): client.set_world("creature_mode", cm))
+		cmrow.add_child(cmb)
 	v.add_child(_label(Loc.t("law_cap_scale"), 22, Color("c8f08a")))
 	var caprow := HBoxContainer.new()
 	caprow.add_theme_constant_override("separation", 8)

@@ -274,7 +274,12 @@ func _process(delta: float) -> void:
 				_notice(by_name[str(fev["player"])], "family_" + str(fev["kind"]), {"npc": str(fev["npc"])})
 		cs.family_events.clear()
 		_dirty = true
-	cs.god_step(dt)
+	var threats: Array = []
+	if cs.creature_mode == "skittish":
+		for tpid in peers:
+			var tp: Vector3 = peers[tpid].get("pos", Vector3.ZERO)
+			threats.append(Vector2(tp.x, tp.z))
+	cs.god_step(dt, threats)
 	var born: bool = cs.breed_step(dt)
 	if cs.fire_step(dt) or cs.growth_step(dt) or born:
 		_broadcast("s2c_god", cs.god_public())

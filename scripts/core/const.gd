@@ -668,6 +668,12 @@ const DEATH_MONEY_LOSS_MAX := 50
 const CAP_SCALES := [1, 2, 4, 8]
 ## قانون جهان «سرعت بازتولید منابع»: ضریب شمارش معکوس رویش دوبارهٔ درخت، سنگ و معدن (و رشد جنگل)
 const RESOURCE_SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0]
+## قانون جهان «رفتار موجودات»: calm = پرسه آرام (پیش‌فرض)، skittish = از بازیکن نزدیک فرار می‌کند، social = گله می‌شوند
+const CREATURE_MODES := ["calm", "skittish", "social"]
+const SKITTISH_RANGE := 6.0      # فاصله‌ای که حیوان ترسو از بازیکن فرار می‌کند
+const SKITTISH_BOOST := 1.8      # ضریب سرعت هنگام فرار
+const SOCIAL_RANGE := 14.0       # دورترین هم‌نوعی که گله‌ای به سمتش می‌رود
+const SOCIAL_GAP := 2.0          # نزدیک‌تر از این به هم‌نوع، دیگر جلو نمی‌رود
 
 
 static func scaled_cap(base: int, scale: int) -> int:

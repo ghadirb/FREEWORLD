@@ -66,6 +66,7 @@ var disaster: Dictionary = {"kind": "", "t": 0.0}   # حادثهٔ جاری؛ م
 var disaster_cooldown: float = 0.0
 var cap_scale: int = 1                        # مقیاس ظرفیت ساخت‌وساز این جهان (×۱ تا ×۸؛ ذخیره می‌شود)
 var resource_speed: float = 1.0               # قانون جهان: ضریب سرعت بازتولید منابع (ذخیره می‌شود)
+var creature_mode: String = "calm"            # قانون جهان: رفتار موجودات (ذخیره می‌شود)
 var forest_growth: bool = false              # قانون جهان: درخت‌ها خودبه‌خود تکثیر می‌شوند (ذخیره می‌شود)
 var fire: Dictionary = {}                    # شناسهٔ درخت در حال سوختن -> ثانیهٔ باقی‌مانده؛ موقت و ذخیره‌نشده
 var nfire: Dictionary = {}                   # درخت‌های طبیعیِ در حال سوختن: "rx,rz" -> ثانیهٔ باقی‌مانده (موقت)
@@ -707,6 +708,10 @@ func set_world(actor: String, key: String, value: Variant) -> Dictionary:
 			weather = str(value)
 		"forest_growth":
 			forest_growth = bool(value)
+		"creature_mode":
+			if not FWConst.CREATURE_MODES.has(str(value)):
+				return {"ok": false, "error": "bad_request"}
+			creature_mode = str(value)
 		"resource_speed":
 			var rs := float(value)
 			if not FWConst.RESOURCE_SPEEDS.has(rs):
@@ -764,7 +769,7 @@ func disaster_public() -> Dictionary:
 
 
 func world_public() -> Dictionary:
-	return {"time_speed": time_speed, "weather": weather, "creative": creative, "forest_growth": forest_growth, "resource_speed": resource_speed, "cap_scale": cap_scale, "rockets": rockets}
+	return {"time_speed": time_speed, "weather": weather, "creative": creative, "forest_growth": forest_growth, "resource_speed": resource_speed, "creature_mode": creature_mode, "cap_scale": cap_scale, "rockets": rockets}
 
 
 func set_role(actor: String, target: String, role: String) -> Dictionary:
@@ -1730,13 +1735,38 @@ func _god_spot_ok(x: float, z: float) -> bool:
 
 
 ## حیوانات آرام راه می‌روند: هدف تصادفی نزدیک، فقط روی خشکی و بیرون از ساختمان‌ها.
-func god_step(dt: float) -> void:
+## threats: جای بازیکن‌ها (x, z) برای حالت «ترسو»؛ بدون آن همه‌چیز مثل حالت آرام است.
+func god_step(dt: float, threats: Array = []) -> void:
 	for id in god:
 		var g: Dictionary = god[id]
 		if not FWConst.is_animal(str(g["kind"])):
 			continue
 		var pos := Vector2(float(g["x"]), float(g["z"]))
 		var target := Vector2(float(g["tx"]), float(g["tz"]))
+		var boost := 1.0
+		if creature_mode == "skittish" and not threats.is_empty():
+			var near := Vector2.ZERO
+			var best := FWConst.SKITTISH_RANGE
+			for t in threats:
+				var dd: float = pos.distance_to(t)
+				if dd < best:
+					best = dd
+					near = t
+			if best < FWConst.SKITTISH_RANGE:
+				var away: Vector2 = (pos - near).normalized() if best > 0.01 else Vector2.RIGHT
+				var ft: Vector2 = pos + away * 4.0
+				g["tx"] = ft.x
+				g["tz"] = ft.y
+				g["wait"] = 0.5
+				target = ft
+				boost = FWConst.SKITTISH_BOOST
+		elif creature_mode == "social" and pos.distance_to(target) < 0.3 and float(g["wait"]) <= dt:
+			var mate := _nearest_mate(id, pos)
+			if mate != Vector2.INF and pos.distance_to(mate) > FWConst.SOCIAL_GAP:
+				g["tx"] = lerpf(pos.x, mate.x, 0.5)
+				g["tz"] = lerpf(pos.y, mate.y, 0.5)
+				g["wait"] = 1.0 + _god_rng.randf() * 2.0
+				target = Vector2(float(g["tx"]), float(g["tz"]))
 		if pos.distance_to(target) < 0.3:
 			g["wait"] = float(g["wait"]) - dt
 			if float(g["wait"]) <= 0.0:
@@ -1746,13 +1776,29 @@ func god_step(dt: float) -> void:
 				g["tz"] = pos.y + sin(a) * r
 				g["wait"] = 2.0 + _god_rng.randf() * 5.0
 			continue
-		var step: Vector2 = pos.move_toward(target, FWConst.animal_speed(str(g["kind"])) * dt)
+		var step: Vector2 = pos.move_toward(target, FWConst.animal_speed(str(g["kind"])) * boost * dt)
 		if _god_spot_ok(step.x, step.y):
 			g["x"] = step.x
 			g["z"] = step.y
 		else:
 			g["tx"] = pos.x
 			g["tz"] = pos.y
+
+
+## نزدیک‌ترین هم‌نوع زنده در SOCIAL_RANGE (برای حالت «اجتماعی»)؛ Vector2.INF اگر نبود.
+func _nearest_mate(id, pos: Vector2) -> Vector2:
+	var best := FWConst.SOCIAL_RANGE
+	var out := Vector2.INF
+	var kind: String = str(god[id]["kind"])
+	for oid in god:
+		if oid == id or str(god[oid]["kind"]) != kind:
+			continue
+		var op := Vector2(float(god[oid]["x"]), float(god[oid]["z"]))
+		var d: float = pos.distance_to(op)
+		if d < best:
+			best = d
+			out = op
+	return out
 
 
 func god_public() -> Array:
@@ -2962,6 +3008,7 @@ func to_dict() -> Dictionary:
 		"weather": weather,
 		"forest_growth": forest_growth,
 		"resource_speed": resource_speed,
+		"creature_mode": creature_mode,
 		"cap_scale": cap_scale,
 		"bread_price": bread_price,
 		"market": market,
@@ -3183,6 +3230,8 @@ static func from_dict(d: Dictionary):
 	cs.forest_growth = bool(d.get("forest_growth", false))
 	var rsv := float(d.get("resource_speed", 1.0))
 	cs.resource_speed = rsv if FWConst.RESOURCE_SPEEDS.has(rsv) else 1.0
+	var cmv := str(d.get("creature_mode", "calm"))
+	cs.creature_mode = cmv if FWConst.CREATURE_MODES.has(cmv) else "calm"
 	cs.cap_scale = int(d.get("cap_scale", 1)) if FWConst.CAP_SCALES.has(int(d.get("cap_scale", 1))) else 1
 	cs.next_building_id = int(d["next_building_id"])
 	for name in d["accounts"]:

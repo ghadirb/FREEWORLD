@@ -3840,6 +3840,51 @@ func test_world_rules() -> void:
 	check(rs.set_world("maker", "resource_speed", 0.25)["ok"], "admin sets resource speed x0.25")
 	rs._tick_resources(40.0)
 	check(is_equal_approx(float(rs.depleted["1,1"]), 40.0), "x0.25 regrows resources four times slower")
+	# قانون رفتار موجودات
+	var cm = CityState.new(5252)
+	cm.provision_admin("maker", "secret-secret-1", FWConst.ROLE_CITY_ADMIN)
+	_login(cm, "mortal")
+	var cland := Vector2.ZERO
+	for i in range(0, 800, 4):
+		if cm.world.height_at(float(i) - 300.0, 40.0) > 2.0 and cm.world.height_at(float(i) - 296.0, 40.0) > 2.0:
+			cland = Vector2(float(i) - 300.0, 40.0)
+			break
+	check(cm.creature_mode == "calm" and str(cm.world_public()["creature_mode"]) == "calm", "creatures default to calm")
+	check(cm.set_world("mortal", "creature_mode", "skittish")["error"] == "forbidden", "players cannot change creature behavior")
+	check(cm.set_world("maker", "creature_mode", "wild")["error"] == "bad_request", "unknown creature behavior is rejected")
+	if cland != Vector2.ZERO:
+		var s1: Dictionary = cm.god_action("maker", "add", "sheep", cland.x, cland.y)
+		check(s1["ok"], "sheep placed for behavior test")
+		cm.god[s1["id"]]["tx"] = cland.x
+		cm.god[s1["id"]]["tz"] = cland.y
+		check(cm.set_world("maker", "creature_mode", "skittish")["ok"], "admin makes creatures skittish")
+		var hunter := Vector2(cland.x - 2.0, cland.y)
+		var d0: float = Vector2(float(cm.god[s1["id"]]["x"]), float(cm.god[s1["id"]]["z"])).distance_to(hunter)
+		for i in range(8):
+			cm.god_step(0.25, [hunter])
+		var d1: float = Vector2(float(cm.god[s1["id"]]["x"]), float(cm.god[s1["id"]]["z"])).distance_to(hunter)
+		check(d1 > d0 + 0.5, "skittish animals run away from a nearby player")
+		check(cm.set_world("maker", "creature_mode", "calm")["ok"], "back to calm")
+		cm.god[s1["id"]]["tx"] = float(cm.god[s1["id"]]["x"])
+		cm.god[s1["id"]]["tz"] = float(cm.god[s1["id"]]["z"])
+		var d2: float = Vector2(float(cm.god[s1["id"]]["x"]), float(cm.god[s1["id"]]["z"])).distance_to(hunter)
+		cm.god_step(0.25, [hunter])
+		check(Vector2(float(cm.god[s1["id"]]["x"]), float(cm.god[s1["id"]]["z"])).distance_to(hunter) >= d2 - 0.3, "calm animals ignore players")
+		# اجتماعی: گوسفند دوم دورتر؛ بعد از چند گام نزدیک می‌شود
+		var s2: Dictionary = cm.god_action("maker", "add", "sheep", cland.x + 8.0, cland.y)
+		if s2["ok"]:
+			check(cm.set_world("maker", "creature_mode", "social")["ok"], "admin makes creatures herd")
+			var sa := Vector2(float(cm.god[s1["id"]]["x"]), float(cm.god[s1["id"]]["z"]))
+			var sb := Vector2(float(cm.god[s2["id"]]["x"]), float(cm.god[s2["id"]]["z"]))
+			var min_gap := sa.distance_to(sb)
+			for i in range(400):
+				cm.god_step(0.25)
+				sa = Vector2(float(cm.god[s1["id"]]["x"]), float(cm.god[s1["id"]]["z"]))
+				sb = Vector2(float(cm.god[s2["id"]]["x"]), float(cm.god[s2["id"]]["z"]))
+				min_gap = minf(min_gap, sa.distance_to(sb))
+			check(min_gap < FWConst.SOCIAL_GAP + 1.5, "herding animals come together")
+	var cmb = CityState.from_dict(JSON.parse_string(JSON.stringify(cm.to_dict())))
+	check(cmb != null and cmb.creature_mode == cm.creature_mode, "creature behavior survives save and load")
 	var rsb = CityState.from_dict(JSON.parse_string(JSON.stringify(rs.to_dict())))
 	check(rsb != null and rsb.resource_speed == 0.25, "resource speed survives save and load")
 
