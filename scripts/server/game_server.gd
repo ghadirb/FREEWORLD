@@ -14,6 +14,7 @@ const Attractions = preload("res://scripts/server/attractions.gd")
 const SpeciesBook = preload("res://scripts/server/species_book.gd")
 const Voyage = preload("res://scripts/server/voyage.gd")
 const CharAI = preload("res://scripts/server/char_ai.gd")
+const CharAbsence = preload("res://scripts/server/char_absence.gd")
 const CharCreator = preload("res://scripts/server/char_creator.gd")
 const CharWatch = preload("res://scripts/server/char_watch.gd")
 const Book = preload("res://scripts/server/book.gd")
@@ -92,6 +93,11 @@ func start(port: int, seed_value: int, data_dir: String, admins: Array, tls_dir:
 	NpcSim.ensure_npcs(cs)
 	cs.seed_village_life()
 	Residents.seed_villagers(cs)
+	if not loaded.is_empty():
+		var away: float = CharAbsence.away_world_seconds(cs, int(Time.get_unix_time_from_system()))
+		if away > 0.0:
+			var arep: Dictionary = CharAbsence.catch_up(cs, away)
+			print("[server] absence: %.1f game days, %d characters, built %d, gathered %d" % [float(arep["days"]), int(arep["chars"]), int(arep["built"]), int(arep["gathered"])])
 	if port > 0:
 		var peer := ENetMultiplayerPeer.new()
 		var err: int = peer.create_server(port, FWConst.MAX_PLAYERS + 6)
@@ -1027,6 +1033,9 @@ func on_login(pid: int, player_name: String, token: String, proto: int) -> void:
 		"climate": cs.world.climate,
 	}
 	_send(pid, "s2c_login_result", true, "", info)
+	if not cs.absence.is_empty():
+		_notice(pid, "absence", cs.absence.duplicate())
+		cs.absence = {}
 	_send(pid, "s2c_snapshot", cs.all_buildings_public(), NpcSim.public_list_near(cs, pos.x, pos.z), _players_public())
 	for batch in cs.block_batches():
 		_send(pid, "s2c_blocks", batch)

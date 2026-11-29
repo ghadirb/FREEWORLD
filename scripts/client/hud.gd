@@ -2926,6 +2926,11 @@ func _on_notice(code: String, args: Dictionary) -> void:
 			var soc_text: String = Loc.fmt("msg_ai_" + str(args.get("kind", "alliance")), [str(args.get("a", "")), str(args.get("b", ""))])
 			_aw_add_feed(soc_text)
 			toast(soc_text, Color("e8c87a"))
+		"absence":
+			Sfx.play(self, "notify")
+			var ab_text: String = Loc.fmt("msg_absence", [Loc.digits(str(args.get("days", 0))), Loc.digits(str(int(args.get("built", 0)))), Loc.digits(str(int(args.get("gathered", 0))))])
+			_aw_add_feed(ab_text)
+			toast(ab_text, Color("b9d8ff"))
 		"ai_act":
 			var act_text: String = Loc.fmt("msg_ai_act_built", [str(args.get("a", "")), Loc.t("type_" + str(args.get("type", "")))])
 			_aw_add_feed(act_text)

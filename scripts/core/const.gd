@@ -1,7 +1,7 @@
 extends RefCounted
 ## ثابت‌های مشترک بین سرور و کلاینت.
 
-const PROTOCOL_VERSION := 59
+const PROTOCOL_VERSION := 60
 # ترافیک شبکه با DTLS رمز می‌شود (نسخهٔ ۴ به بعد). فقط برای عیب‌یابی خاموش شود.
 const USE_DTLS := true
 const DEFAULT_PORT := 7777
@@ -61,6 +61,13 @@ const AI_MAX_DEFAULT := 5          # سقف شخصیت‌های هوشمند (ز
 const AI_START_MONEY := 120
 const AI_FAR_RADIUS := 90.0        # دورتر از همهٔ بازیکن‌ها = تصمیم‌گیری کم‌دقت‌تر
 const AI_FAR_MULT := 5.0
+# شبیه‌سازی غیاب بازیکن (جهان بسته یا بازیکن در سیارهٔ دیگر): زمان بازی از ساعت ذخیره‌شده محاسبه می‌شود
+const ABSENCE_MIN_REAL := 120.0       # غیاب کوتاه‌تر از این (ثانیهٔ واقعی) شبیه‌سازی نمی‌شود
+const ABSENCE_MAX_WORLD_DAYS := 3     # سقف روزهای بازیِ جبران‌شده
+const ABSENCE_CYCLE_WORLD := 3600.0   # هر دور شبیه‌سازی = یک ساعت بازی
+const ABSENCE_CYCLES_NEAR := {"economy": 8, "balanced": 16, "advanced": 24}   # سقف دورهای تصمیم‌گیری هر شخصیت نزدیک
+const ABSENCE_FAR_DIV := 4            # شخصیت دور: یک‌چهارم دورها (حداقل ۱)
+const ABSENCE_STEP_LIMIT := 60        # سقف گام‌های اجرای برنامه در هر دور
 const AI_SCAN_CELLS := 24         # شعاع جستجوی منبع (سلول ۴ متری؛ منابع فقط بیرون شهر هستند)
 const AI_LEVELS := ["economy", "balanced", "advanced"]
 # مدیریت مجموعه (پروتکل ۵۳، docs/COLLECTIONS.md): باغ‌وحش و شهربازی «بلیط» می‌فروشند (سکه مستقیم در موجودی ساختمان؛ بدون بازار).

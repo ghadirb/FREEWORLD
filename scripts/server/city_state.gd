@@ -82,6 +82,8 @@ var ai_settings: Dictionary = {"on": true, "max": FWConst.AI_MAX_DEFAULT, "level
 var ai_events: Array = []       # {kind: built, id}؛ سرور بعد از هر گام به همه اعلام می‌کند
 var social_t: float = 0.0
 var war_t: float = 0.0             # زمان‌سنج جنگ و مذاکرهٔ شخصیت‌ها          # زمان‌سنج تعامل شخصیت‌ها با هم
+var saved_unix: int = 0             # زمان واقعی آخرین ذخیره (برای جبران غیاب)
+var absence: Dictionary = {}        # گزارش جبران غیاب؛ یک بار به اولین بازیکن می‌رسد (ذخیره نمی‌شود)
 var ai_positions: Dictionary = {}   # {نام بازیکن آنلاین: Vector2} برای کم‌دقت‌کردن شخصیت‌های دور
 var family_events: Array = []   # {kind, player, npc}؛ سرور بعد از هر گام اعلام می‌کند
 var family_day: int = -1
@@ -2846,6 +2848,7 @@ func to_dict() -> Dictionary:
 		"city_id": city_id,
 		"seed": seed_value,
 		"world_time": world_time,
+		"saved_unix": int(Time.get_unix_time_from_system()),
 		"day_count": day_count,
 		"god": god.values(),
 		"next_god_id": next_god_id,
@@ -3017,6 +3020,7 @@ static func from_dict(d: Dictionary):
 	var cs = load("res://scripts/server/city_state.gd").new(int(d["seed"]), str(d["city_id"]))
 	cs.world_time = float(d.get("world_time", 8.0 * 3600.0))
 	cs.day_count = int(d.get("day_count", 0))
+	cs.saved_unix = int(d.get("saved_unix", 0))
 	cs.creative = bool(d.get("creative", false))
 	cs.villages_seeded = bool(d.get("villages_seeded", false))
 	cs.villagers_seeded = bool(d.get("villagers_seeded", false))
