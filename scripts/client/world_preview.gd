@@ -14,7 +14,7 @@ const SPAN_Z := 100.0
 const BLOCK_COLORS := {
 	"dirt": Color("8a6038"), "wood": Color("a9743f"), "stone": Color("8d9096"), "brick": Color("b4533a"),
 	"glass": Color("a8dcf0"), "window": Color("7fb6d4"), "door": Color("5e3c1e"), "roof": Color("7a3b2a"),
-	"fence": Color("c79a5a"), "road": Color("5c5d62"), "stairs": Color("b88450"), "lamp": Color("ffe27a"), "rail": Color("3a3a3e"),
+	"fence": Color("c79a5a"), "road": Color("5c5d62"), "stairs": Color("b88450"), "lamp": Color("ffe27a"), "rail": Color("3a3a3e"), "station": Color("c9a24a"),
 }
 const SKY := {"temperate": Color("6fb7e8"), "winter": Color("b9d3e8"), "desert": Color("f0c77a"), "moon": Color("1a1d2e"), "fantasy": Color("b79cf0"), "war": Color("6b5f58"), "mars": Color("d9946b")}
 

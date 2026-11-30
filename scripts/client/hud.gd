@@ -3541,6 +3541,9 @@ func _on_notice(code: String, args: Dictionary) -> void:
 		"arena_hit":
 			Sfx.play(self, "error")
 			toast(Loc.fmt("msg_arena_hit", [Loc.digits(str(int(FWConst.ARENA_OBS_PENALTY)))]), Color("ff9a8a"))
+		"train_station":
+			Sfx.play(self, "notify")
+			toast(Loc.fmt("msg_train_station", [Loc.digits(str(int(FWConst.TRAIN_STOP_SECONDS)))]), Color("ffd84a"))
 		"arena_deleted":
 			toast(Loc.t("msg_arena_deleted"))
 		"arena_edited":

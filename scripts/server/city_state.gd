@@ -260,8 +260,8 @@ func ground_surface_at(x: float, z: float) -> String:
 		var gy: int = maxi(0, int(floor(world.height_at(x, z))))
 		for y in [gy - 1, gy]:
 			var b: Variant = blocks.get(Vector3i(bx, y, bz))
-			if b != null and (str(b[0]) == "road" or str(b[0]) == "rail"):
-				return str(b[0])
+			if b != null and (str(b[0]) == "road" or str(b[0]) == "rail" or str(b[0]) == "station"):
+				return "road" if str(b[0]) == "road" else "rail"
 	if occupied.has(key) and buildings.has(occupied[key]) and str(buildings[occupied[key]]["type"]) == "road":
 		return "road"
 	return ""
@@ -837,7 +837,7 @@ func _add_block(v: Vector3i, type: String, color: int, owner_name: String) -> vo
 	if blocks.has(v):
 		return
 	blocks[v] = [type, color, owner_name]
-	if type == "rail":
+	if type == "rail" or type == "station":
 		_train_dirty = true
 	var k := Placement.cell_key(v.x >> 1, v.z >> 1)
 	block_cells[k] = int(block_cells.get(k, 0)) + 1
@@ -849,7 +849,7 @@ func _del_block(v: Vector3i) -> void:
 	if not blocks.has(v):
 		return
 	var owner_name: String = str(blocks[v][2])
-	if str(blocks[v][0]) == "rail":
+	if str(blocks[v][0]) == "rail" or str(blocks[v][0]) == "station":
 		_train_dirty = true
 	blocks.erase(v)
 	var k := Placement.cell_key(v.x >> 1, v.z >> 1)
@@ -2991,7 +2991,7 @@ func depleted_flat() -> PackedInt32Array:
 ## خطوط ریل (هر مؤلفهٔ متصل یک خط)؛ فقط وقتی ریلی اضافه یا حذف شده دوباره ساخته می‌شود.
 func train_lines() -> Array:
 	if _train_dirty:
-		var lines: Array = RailNetwork.build_lines(RailNetwork.rail_cells(blocks))
+		var lines: Array = RailNetwork.build_lines(RailNetwork.rail_cells(blocks), RailNetwork.station_cells(blocks))
 		_train_lines = lines.slice(0, FWConst.TRAIN_MAX_LINES)
 		_train_dirty = false
 	return _train_lines
@@ -3001,7 +3001,7 @@ func train_lines() -> Array:
 func train_poses(clock: float) -> Array:
 	var out: Array = []
 	for line in train_lines():
-		out.append(RailNetwork.position_on(line, clock * FWConst.TRAIN_SPEED))
+		out.append(RailNetwork.position_on(line, RailNetwork.loco_dist(line, clock)))
 	return out
 
 

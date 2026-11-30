@@ -12,7 +12,7 @@ const REINDEX_INTERVAL := 0.3
 const BASE := {
 	"dirt": Color("8b6a47"), "wood": Color("b98a55"), "stone": Color("8f9298"), "brick": Color("b5543f"),
 	"glass": Color(0.66, 0.85, 0.94, 0.42), "window": Color(0.45, 0.72, 0.92, 0.5), "door": Color("7a4f2a"),
-	"roof": Color("c4553c"), "fence": Color("a87a48"), "road": Color("6e6e74"), "stairs": Color("c19a62"), "lamp": Color("ffe9a6"), "rail": Color("8a8f98"),
+	"roof": Color("c4553c"), "fence": Color("a87a48"), "road": Color("6e6e74"), "stairs": Color("c19a62"), "lamp": Color("ffe9a6"), "rail": Color("8a8f98"), "station": Color("c9a24a"),
 }
 ## رنگ‌های ابزار رنگ‌آمیزی؛ اندیس ۰ = رنگ طبیعی بلوک.
 const TINTS := [
@@ -142,6 +142,14 @@ func _rebuild(key: Vector2i) -> void:
 				solid.add_box(Vector3(c.x, v.y + 0.04, c.z), Vector3(1.0, 0.08, 1.0), Color("6b4a2b"))
 				solid.add_box(Vector3(c.x - 0.28, v.y + 0.12, c.z), Vector3(0.1, 0.1, 1.0), col)
 				solid.add_box(Vector3(c.x + 0.28, v.y + 0.12, c.z), Vector3(0.1, 0.1, 1.0), col)
+			"station":
+				# سکوی ایستگاه: ریل + سکوی بلند کناری + تابلوی روشن
+				solid.add_box(Vector3(c.x, v.y + 0.04, c.z), Vector3(1.0, 0.08, 1.0), Color("6b4a2b"))
+				solid.add_box(Vector3(c.x - 0.28, v.y + 0.12, c.z), Vector3(0.1, 0.1, 1.0), Color("8a8f98"))
+				solid.add_box(Vector3(c.x + 0.28, v.y + 0.12, c.z), Vector3(0.1, 0.1, 1.0), Color("8a8f98"))
+				solid.add_box(Vector3(c.x + 0.42, v.y + 0.2, c.z), Vector3(0.16, 0.2, 1.0), col)
+				solid.add_box(Vector3(c.x + 0.42, v.y + 0.7, c.z + 0.4), Vector3(0.06, 0.9, 0.06), Color("55555c"))
+				glow.add_box(Vector3(c.x + 0.42, v.y + 1.25, c.z + 0.4), Vector3(0.3, 0.2, 0.3), col)
 			"stairs":
 				_stairs(solid, v, c, col, FWConst.meta_facing(int(b[1])))
 			"lamp":

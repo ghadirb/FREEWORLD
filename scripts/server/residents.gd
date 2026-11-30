@@ -87,6 +87,13 @@ static func work_daily(cs, npc: Dictionary, day: int) -> void:
 	match str(npc.get("job", "")):
 		"farmer":
 			m["wheat"] = minf(FWConst.MARKET_MAX_STOCK, float(m["wheat"]) + FWConst.RESIDENT_WHEAT_PER_DAY)
+		"miller":
+			# آسیابان: گندم بازار را آرد می‌کند (همان نرخ آسیاب)؛ بدون گندم کاری نمی‌کند، پس زنجیره از مزرعه تا نان بسته می‌شود.
+			var w := minf(FWConst.RESIDENT_MILLER_WHEAT, float(m["wheat"]))
+			var units: float = floorf(w / 2.0)
+			if units >= 1.0:
+				m["wheat"] = float(m["wheat"]) - units * 2.0
+				m["flour"] = minf(FWConst.MARKET_MAX_STOCK, float(m["flour"]) + units)
 		"baker":
 			var f := minf(FWConst.RESIDENT_BAKER_FLOUR, float(m["flour"]))
 			if f >= 2.0:
@@ -147,6 +154,7 @@ static func _pick_job(cs) -> String:
 			counts[j] = int(counts[j]) + 1
 	var has_farm := false
 	var has_bakery := false
+	var has_mill := false
 	var has_game := false
 	for gid in cs.god:
 		if FWConst.HUNT_GAME.has(str(cs.god[gid]["kind"])):
@@ -156,6 +164,7 @@ static func _pick_job(cs) -> String:
 		match str(cs.buildings[id]["type"]):
 			"farm": has_farm = true
 			"bakery": has_bakery = true
+			"mill": has_mill = true
 	var best: String = FWConst.RESIDENT_JOBS[0]
 	var best_c := 1 << 30
 	for j in FWConst.RESIDENT_JOBS:
@@ -163,6 +172,8 @@ static func _pick_job(cs) -> String:
 		if j == "farmer" and not has_farm:
 			c += 1000
 		if j == "baker" and not has_bakery:
+			c += 1000
+		if j == "miller" and not has_mill:
 			c += 1000
 		if j == "hunter" and not has_game:
 			c += 1000

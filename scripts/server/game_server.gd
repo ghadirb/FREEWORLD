@@ -658,6 +658,23 @@ func _step_train_riders() -> void:
 		var p: Dictionary = peers[pid]
 		if _riding(p) and not _train_seat(p):
 			_train_dismount(pid, p)
+			continue
+		if _riding(p):
+			_train_station_notice(pid, p)
+
+
+## وقتی قطارِ زیر پای بازیکن در ایستگاه می‌ایستد، یک‌بار «رسیدن به ایستگاه» اعلام می‌شود؛ با حرکت قطار دوباره آماده می‌شود.
+func _train_station_notice(pid: int, p: Dictionary) -> void:
+	var lines: Array = cs.train_lines()
+	var li: int = int(p.get("train", -1))
+	if li < 0 or li >= lines.size():
+		return
+	var at: int = RailNetwork.dwelling_at(lines[li], cs.train_clock)
+	if at < 0:
+		p["train_stop"] = -1
+	elif int(p.get("train_stop", -1)) != at:
+		p["train_stop"] = at
+		_notice(pid, "train_station")
 
 
 ## کنار قطار، نزدیک‌ترین جای قابل‌راه‌رفتن را پیدا می‌کند؛ اگر نبود همان‌جا می‌ماند.
@@ -665,6 +682,7 @@ func _train_dismount(pid: int, p: Dictionary) -> void:
 	var pos: Vector3 = p["pos"]
 	p["train"] = -1
 	p["train_car"] = 0
+	p["train_stop"] = -1
 	var spot := Vector2(pos.x, pos.z)
 	var found := false
 	for r in [1.6, 2.4, 3.2]:

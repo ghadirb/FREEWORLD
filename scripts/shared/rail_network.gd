@@ -11,18 +11,35 @@ const MIN_LOOP_CELLS := 4
 
 
 ## سلول‌های ریل را از دیکشنری بلوک‌ها (Vector3i -> [نوع، رنگ، مالک]) بیرون می‌کشد؛ خروجی مرتب و بدون تکرار.
+## بلوک «ایستگاه» هم بخشی از ریل است (قطار از رویش می‌گذرد و می‌ایستد).
 static func rail_cells(blocks: Dictionary) -> Array:
 	var seen: Dictionary = {}
 	for v in blocks:
-		if str(blocks[v][0]) == "rail":
+		var t := str(blocks[v][0])
+		if t == "rail" or t == "station":
 			seen[Vector2i(v.x, v.z)] = true
 	var out: Array = seen.keys()
 	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
 	return out
 
 
-## خروجی: فهرست {path: Array[Vector2] (مرکز سلول‌ها)، loop: bool، length: float}، مرتب بر اساس کوچک‌ترین سلول.
-static func build_lines(cells: Array) -> Array:
+## سلول‌های ایستگاه (بلوک «ایستگاه»)، مرتب و بدون تکرار.
+static func station_cells(blocks: Dictionary) -> Array:
+	var seen: Dictionary = {}
+	for v in blocks:
+		if str(blocks[v][0]) == "station":
+			seen[Vector2i(v.x, v.z)] = true
+	var out: Array = seen.keys()
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
+	return out
+
+
+## خروجی: فهرست {path: Array[Vector2] (مرکز سلول‌ها)، loop: bool، length: float، stops: Array[int]}، مرتب بر اساس کوچک‌ترین سلول.
+## stops = شمارهٔ سلول‌های ایستگاه روی مسیر اصلی خط (مرتب)؛ اگر خالی باشد قطار بی‌توقف می‌رود (رفتار قدیمی).
+static func build_lines(cells: Array, stations: Array = []) -> Array:
+	var station_set: Dictionary = {}
+	for sc in stations:
+		station_set[sc] = true
 	var set: Dictionary = {}
 	for c in cells:
 		set[c] = true
@@ -47,10 +64,14 @@ static func build_lines(cells: Array) -> Array:
 		else:
 			ordered = _longest_path(set, comp)
 		var pts: Array = []
-		for c in ordered:
+		var stops: Array = []
+		for i in range(ordered.size()):
+			var c: Vector2i = ordered[i]
 			pts.append(Vector2(c.x + 0.5, c.y + 0.5))
+			if station_set.has(c):
+				stops.append(i)
 		var seg_count := float(pts.size() if is_loop else pts.size() - 1)
-		lines.append({"path": pts, "loop": is_loop, "length": seg_count})
+		lines.append({"path": pts, "loop": is_loop, "length": seg_count, "stops": stops})
 	return lines
 
 
@@ -80,9 +101,74 @@ static func position_on(line: Dictionary, dist: float) -> Vector3:
 	return Vector3(p.x, p.y, atan2(dir.x, dir.y))
 
 
+## مسافت لوکوموتیو روی خط در ساعت داده‌شده. خط بی‌ایستگاه: همان سرعت × ساعت؛ خط ایستگاه‌دار: سرعت ثابت
+## ولی در هر ایستگاه TRAIN_STOP_SECONDS ثانیه می‌ایستد. خط رفت‌وبرگشتی در هر ایستگاه میانی دو بار (رفت و برگشت)
+## و در دو سر یک بار می‌ایستد. تابعی قطعی از ساعت است؛ پس سرور و کلاینت‌ها بدون ارسال موقعیت هم‌نظرند.
+static func loco_dist(line: Dictionary, clock: float) -> float:
+	var sch: Dictionary = _schedule(line)
+	if sch.is_empty():
+		return clock * FWConst.TRAIN_SPEED
+	var positions: Array = sch["positions"]
+	var dwell: float = FWConst.TRAIN_STOP_SECONDS
+	var t: float = fposmod(clock, float(sch["time"]))
+	for j in range(positions.size()):
+		var arrive: float = float(positions[j]) / FWConst.TRAIN_SPEED + float(j) * dwell
+		if t < arrive:
+			return (t - float(j) * dwell) * FWConst.TRAIN_SPEED
+		if t < arrive + dwell:
+			return float(positions[j])
+	return (t - float(positions.size()) * dwell) * FWConst.TRAIN_SPEED
+
+
+## اگر لوکوموتیو الان در ایستگاه ایستاده، مسافت آن ایستگاه روی چرخهٔ خط (همان عدد برای هر بار توقف یکتاست)؛ وگرنه -1.
+static func dwelling_at(line: Dictionary, clock: float) -> int:
+	var sch: Dictionary = _schedule(line)
+	if sch.is_empty():
+		return -1
+	var positions: Array = sch["positions"]
+	var dwell: float = FWConst.TRAIN_STOP_SECONDS
+	var t: float = fposmod(clock, float(sch["time"]))
+	for j in range(positions.size()):
+		var arrive: float = float(positions[j]) / FWConst.TRAIN_SPEED + float(j) * dwell
+		if t >= arrive and t < arrive + dwell:
+			return int(positions[j])
+	return -1
+
+
+## موقعیت ایستگاه‌ها (سلول‌های مرکز) برای نمایش تابلو؛ Array[Vector2].
+static func station_points(line: Dictionary) -> Array:
+	var out: Array = []
+	var pts: Array = line["path"]
+	for i in line.get("stops", []):
+		out.append(pts[int(i)])
+	return out
+
+
+## برنامهٔ توقف یک خط: {positions: مسافت‌های توقف روی چرخه (مرتب)، time: زمان کل چرخه}؛ خالی اگر ایستگاهی نیست.
+static func _schedule(line: Dictionary) -> Dictionary:
+	var stops: Array = line.get("stops", [])
+	if stops.is_empty():
+		return {}
+	var total: int = int(round(float(line["length"])))
+	if total <= 0:
+		return {}
+	var looped: bool = bool(line["loop"])
+	var cycle: int = total if looped else total * 2
+	var seen: Dictionary = {}
+	for s in stops:
+		var i: int = int(s)
+		seen[i % cycle] = true
+		if not looped:
+			seen[(cycle - i) % cycle] = true
+	var positions: Array = seen.keys()
+	positions.sort()
+	var time: float = float(cycle) / FWConst.TRAIN_SPEED + float(positions.size()) * FWConst.TRAIN_STOP_SECONDS
+	return {"positions": positions, "time": time}
+
+
 ## جای واگن شمارهٔ car (۰ = لوکوموتیو) روی خط در ساعت داده‌شده: Vector3(x, z, yaw)؛ همان فرمولی که کلاینت برای کشیدن قطار می‌برد.
 static func car_pose(line: Dictionary, clock: float, car: int) -> Vector3:
-	return position_on(line, clock * FWConst.TRAIN_SPEED - float(car) * FWConst.TRAIN_CAR_GAP)
+	return position_on(line, loco_dist(line, clock) - float(car) * FWConst.TRAIN_CAR_GAP)
 
 
 ## نزدیک‌ترین واگن (لوکوموتیو و واگن‌ها) به نقطهٔ (x, z) تا فاصلهٔ max_dist؛ اگر نبود line = -1.

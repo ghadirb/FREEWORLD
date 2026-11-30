@@ -1936,24 +1936,25 @@ func _sync_trains() -> void:
 				add_child(node)
 				grp.append(node)
 			train_nodes.append(grp)
-	var dist: float = client.train_clock_now() * FWConst.TRAIN_SPEED
+	var clock: float = client.train_clock_now()
 	for i in range(lines.size()):
 		var grp: Array = train_nodes[i]
+		var dist: float = RailNetwork.loco_dist(lines[i], clock)
 		for k in range(grp.size()):
-			var pose: Vector3 = RailNetwork.position_on(lines[i], dist - float(k) * 1.5)
+			var pose: Vector3 = RailNetwork.position_on(lines[i], dist - float(k) * FWConst.TRAIN_CAR_GAP)
 			var node: Node3D = grp[k]
 			node.position = Vector3(pose.x, float(maxi(0, int(floor(world.height_at(pose.x, pose.y))))) + 0.1, pose.y)
 			node.rotation.y = pose.z
 	if client.riding and mode == "life" and inside_id == 0:
-		_ride_follow(lines, dist)
+		_ride_follow(lines, clock)
 
 
 ## سوار قطار: بازیکن را روی واگنش نگه می‌دارد (همان فرمول سرور)؛ حرکت و ارسال موقعیت متوقف است.
-func _ride_follow(lines: Array, dist: float) -> void:
+func _ride_follow(lines: Array, clock: float) -> void:
 	var li: int = client.train_line
 	if li < 0 or li >= lines.size():
 		return
-	var pose: Vector3 = RailNetwork.position_on(lines[li], dist - float(client.train_car) * FWConst.TRAIN_CAR_GAP)
+	var pose: Vector3 = RailNetwork.car_pose(lines[li], clock, client.train_car)
 	my_pos = Vector3(pose.x, client.mirror.ground_height(pose.x, pose.y, my_pos.y), pose.y)
 	my_yaw = pose.z
 	my_alt = 0.0

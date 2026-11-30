@@ -89,6 +89,7 @@ func _init() -> void:
 	test_car_race()
 	test_trains()
 	test_train_ride()
+	test_train_stations()
 	test_fire_escape()
 	test_family_guard()
 	test_alien_ships()
@@ -130,6 +131,7 @@ func _init() -> void:
 	test_god_human()
 	test_residents()
 	test_village_hunter()
+	test_village_miller()
 	test_attractions()
 	test_species_book()
 	test_autonomous_characters()
@@ -967,7 +969,7 @@ func test_blocks_and_resources() -> void:
 	cs._add_block(Vector3i(100, rgy, 90), "rail", 0, "builder")
 	check(cs.ground_surface_at(rx, rz) == "rail" and not cs.is_road_at(rx, rz), "a rail block is a rail, not a road")
 	check(is_equal_approx(cs.car_surface_mult(rx, rz), FWConst.CAR_RAIL_MULT) and FWConst.CAR_RAIL_MULT > FWConst.CAR_ROAD_MULT, "cars are fastest on rails")
-	check(FWConst.block_passable("rail") and FWConst.BLOCK_ORDER.find("rail") == FWConst.BLOCK_ORDER.size() - 1, "rail is passable and appended last (old saves keep their ids)")
+	check(FWConst.block_passable("rail") and FWConst.BLOCK_ORDER.find("rail") == FWConst.BLOCK_ORDER.size() - 2 and FWConst.BLOCK_ORDER.find("station") == FWConst.BLOCK_ORDER.size() - 1, "rail is passable; rail and station are appended last in that order (old saves keep their ids)")
 	cs._del_block(Vector3i(100, rgy, 90))
 	check(is_equal_approx(cs.car_surface_mult(rx, rz), 1.0), "bare ground has no bonus")
 	check(FWConst.CAR_ROAD_MULT > 1.0 and FWConst.NPC_ROAD_WEIGHT < 1.0, "road constants favour roads")
@@ -1167,6 +1169,65 @@ func test_trains() -> void:
 	cs.tick(2.0)
 	check(is_equal_approx(cs.train_clock, 2.0), "the server train clock advances with ticks")
 	check(FWConst.PROTOCOL_VERSION >= 32 and FWConst.TRAIN_SPEED > 0.0, "protocol bumped for the train clock message")
+
+
+func test_train_stations() -> void:
+	print("-- train stations (protocol 70)")
+	var d: float = FWConst.TRAIN_STOP_SECONDS
+	var sp: float = FWConst.TRAIN_SPEED
+	var row: Array = _row(0, 5, 0)
+	# بدون ایستگاه همان رفتار قدیمی: مسافت = سرعت × ساعت.
+	var plain: Array = RailNetwork.build_lines(row)
+	check(plain[0]["stops"].is_empty() and is_equal_approx(RailNetwork.loco_dist(plain[0], 3.0), 3.0 * sp), "a line without stations never stops")
+	check(RailNetwork.dwelling_at(plain[0], 1.0) == -1, "no station: never dwelling")
+	# ایستگاه روی سلول‌های ۲ و ۵ (سر خط).
+	var st: Array = [Vector2i(2, 0), Vector2i(5, 0)]
+	var lines: Array = RailNetwork.build_lines(row, st)
+	check(lines[0]["stops"] == [2, 5], "stations on the main path become stops by cell index")
+	var first_arrive: float = 2.0 / sp
+	check(is_equal_approx(RailNetwork.loco_dist(lines[0], 0.0), 0.0), "the schedule starts at the first cell like before")
+	check(is_equal_approx(RailNetwork.loco_dist(lines[0], first_arrive + 0.5 * d), 2.0), "the train stands still at the first station")
+	check(RailNetwork.dwelling_at(lines[0], first_arrive + 0.5 * d) == 2, "dwelling_at reports the station being served")
+	check(RailNetwork.dwelling_at(lines[0], first_arrive - 0.05) == -1, "moving before arrival is not dwelling")
+	check(is_equal_approx(RailNetwork.loco_dist(lines[0], first_arrive + d + 1.0 / sp), 3.0), "after the stop it resumes at full speed from the station")
+	# رفت‌وبرگشت: ایستگاه میانی دو بار (رفت و برگشت) و ایستگاه سر خط یک بار → ۳ توقف در هر چرخه.
+	var cycle_time: float = 10.0 / sp + 3.0 * d
+	var dwell_count := 0
+	var last := -1
+	var t := 0.0
+	while t < cycle_time:
+		var at: int = RailNetwork.dwelling_at(lines[0], t)
+		if at >= 0 and at != last:
+			dwell_count += 1
+		last = at
+		t += 0.05
+	check(dwell_count == 3, "a back-and-forth line stops 3 times per cycle (middle station twice, end once)")
+	check(is_equal_approx(RailNetwork.loco_dist(lines[0], cycle_time), RailNetwork.loco_dist(lines[0], 0.0)), "the schedule repeats every cycle")
+	var pa: Vector3 = RailNetwork.car_pose(lines[0], first_arrive + 0.5 * d, 0)
+	var pb: Vector3 = RailNetwork.car_pose(lines[0], first_arrive + 0.9 * d, 0)
+	check(is_equal_approx(pa.x, pb.x) and is_equal_approx(pa.y, pb.y), "locomotive and carriages stay put while the train waits")
+	# حلقه: هر ایستگاه یک بار در هر دور.
+	var ring: Array = []
+	for x in range(0, 4):
+		ring.append(Vector2i(x, 0))
+		ring.append(Vector2i(x, 3))
+	for z in range(1, 3):
+		ring.append(Vector2i(0, z))
+		ring.append(Vector2i(3, z))
+	var rl: Array = RailNetwork.build_lines(ring, [Vector2i(0, 0), Vector2i(3, 3)])
+	check(bool(rl[0]["loop"]) and rl[0]["stops"].size() == 2, "a loop with two stations has two stops per lap")
+	# بلوک ایستگاه: خط می‌سازد، مثل ریل است، و حذفش خط را تغییر می‌دهد.
+	var cs = CityState.new(31337)
+	var y: int = maxi(0, int(floor(cs.world.height_at(100.5, 90.5))))
+	for x in range(100, 106):
+		cs._add_block(Vector3i(x, y, 90), "station" if x == 103 else "rail", 0, "builder")
+	var tl: Array = cs.train_lines()
+	check(tl.size() == 1 and tl[0]["stops"].size() == 1, "a station block inside a rail line adds one stop")
+	check(cs.ground_surface_at(103.5, 90.5) == "rail" and not cs.is_road_at(103.5, 90.5), "a station counts as rail ground, not road")
+	cs._del_block(Vector3i(103, y, 90))
+	check(cs.train_lines().size() == 2 and cs.train_lines()[0]["stops"].is_empty(), "removing the station block rebuilds the lines")
+	check(FWConst.block_passable("station") and FWConst.BLOCK_TYPES.has("station"), "the station block is passable and priced")
+	check(FWConst.PROTOCOL_VERSION >= 70, "protocol bumped for stations")
 
 
 func test_car_race() -> void:
@@ -7211,6 +7272,41 @@ func Pers_order() -> Array:
 func Family_check(cs, npc: Dictionary) -> String:
 	var Fam = load("res://scripts/server/family.gd")
 	return str(Fam._check_near(cs, "plain", int(npc["id"]), Vector2(float(npc["x"]), float(npc["z"])))["error"])
+
+
+func test_village_miller() -> void:
+	print("-- residents: miller closes the bread chain (protocol 70)")
+	var Residents = load("res://scripts/server/residents.gd")
+	check(FWConst.RESIDENT_JOBS.has("miller") and FWConst.RESIDENT_JOBS[0] == "farmer", "miller is a resident job, appended after the old jobs")
+	var cs = CityState.new(5353)
+	cs.market["wheat"] = 0.0
+	cs.market["flour"] = 0.0
+	cs.market["bread"] = 0.0
+	var miller := {"job": "miller", "x": 0.0, "z": 0.0}
+	Residents.work_daily(cs, miller, 1)
+	check(float(cs.market["flour"]) == 0.0, "a miller with no wheat makes no flour")
+	cs.market["wheat"] = 10.0
+	Residents.work_daily(cs, miller, 2)
+	check(is_equal_approx(float(cs.market["flour"]), FWConst.RESIDENT_MILLER_WHEAT / 2.0) and float(cs.market["wheat"]) <= 10.0 - FWConst.RESIDENT_MILLER_WHEAT, "a miller turns market wheat into flour (2 wheat = 1 flour)")
+	var before: float = float(cs.market["flour"])
+	Residents.work_daily(cs, miller, 2)
+	check(is_equal_approx(float(cs.market["flour"]), before), "the miller works once per day")
+	# زنجیرهٔ کامل بدون ساختمان بازیکن: کشاورز ← آسیابان ← نانوا.
+	var cs2 = CityState.new(5354)
+	cs2.market["wheat"] = 0.0
+	cs2.market["flour"] = 0.0
+	cs2.market["bread"] = 0.0
+	var farmer := {"job": "farmer", "x": 0.0, "z": 0.0}
+	var mill := {"job": "miller", "x": 0.0, "z": 0.0}
+	var baker := {"job": "baker", "x": 0.0, "z": 0.0}
+	for d in range(1, 4):
+		Residents.work_daily(cs2, farmer, d)
+		Residents.work_daily(cs2, mill, d)
+		Residents.work_daily(cs2, baker, d)
+	check(float(cs2.market["bread"]) > 0.0 or float(cs2.market["flour"]) > 0.0, "farmer + miller + baker produce flour and bread from nothing but fields")
+	# هنگام انتخاب شغل مهاجر: بدون آسیاب، آسیابان انتخاب نمی‌شود؛ با آسیاب (و نبود آسیابان) انتخاب می‌شود.
+	var cs3 = CityState.new(5355)
+	check(Residents._pick_job(cs3) != "miller", "no mill building: a new resident is not made a miller")
 
 
 func test_village_hunter() -> void:

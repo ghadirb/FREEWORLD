@@ -1,7 +1,7 @@
 extends RefCounted
 ## ثابت‌های مشترک بین سرور و کلاینت.
 
-const PROTOCOL_VERSION := 69
+const PROTOCOL_VERSION := 70
 # ترافیک شبکه با DTLS رمز می‌شود (نسخهٔ ۴ به بعد). فقط برای عیب‌یابی خاموش شود.
 const USE_DTLS := true
 const DEFAULT_PORT := 7777
@@ -181,7 +181,7 @@ const FAMILY_CHILD_MAX := 2
 const FAMILY_GROW_DAYS := 8       # روز تا بالغ شدن
 const NPC_MAX := 24             # سقف کل NPCها (برای گوشی‌های ضعیف)؛ شامل انسان‌هایی که مدیر می‌گذارد
 # ساکنان خانه‌ها (روستاهای آماده + مهاجران خانه‌های بازیکن)
-const RESIDENT_JOBS := ["farmer", "baker", "miner", "seller", "hunter"]
+const RESIDENT_JOBS := ["farmer", "baker", "miner", "seller", "hunter", "miller"]
 const HUNTER_RANGE := 60.0            # شکارچی روستا تا این فاصله از خانه‌اش دنبال شکار می‌رود
 const RESIDENT_HUNTER_MEAT := 3.0     # گوشتی که شکارچی از هر شکار به بازار می‌آورد
 const VILLAGER_MAX := 32              # سقف ساکنان روستاهای آماده (جدا از NPC_MAX)
@@ -189,6 +189,7 @@ const MIGRANT_FOOD_MIN := 4.0         # حداقل غذای بازار برای 
 const MIGRANT_MAX_PER_DAY := 1
 const NPC_SYNC_RADIUS := 120.0        # هر بازیکن فقط NPCهای این شعاع را می‌گیرد (بستهٔ شبکه کوچک می‌ماند)
 const RESIDENT_WHEAT_PER_DAY := 4.0   # کشاورز هر روز به بازار می‌دهد
+const RESIDENT_MILLER_WHEAT := 4.0    # آسیابان هر روز این‌قدر گندم بازار را آرد می‌کند (۲ گندم = ۱ آرد، مثل آسیاب)
 const RESIDENT_BAKER_FLOUR := 2.0     # نانوا هر روز این‌قدر آرد را به نان تبدیل می‌کند
 const RESIDENT_EAT_PER_DAY := 1.0     # هر ساکن هر روز یک واحد غذا از بازار مصرف می‌کند
 const RESIDENT_SELLER_DISCOUNT := 0.9 # فروشنده کالا را ۱۰٪ ارزان‌تر می‌فروشد
@@ -225,7 +226,7 @@ const SELL_RECOVER_PER_SEC := 0.01
 const START_ITEMS := {"wood": 24, "stone": 12, "dirt": 12, "glass": 2, "brick": 4}
 
 # نوع بلوک‌ها. cost = مواد لازم برای هر بلوک. passable = بازیکن می‌تواند از آن عبور کند.
-const BLOCK_ORDER := ["dirt", "wood", "stone", "brick", "glass", "window", "door", "roof", "fence", "road", "stairs", "lamp", "rail"]
+const BLOCK_ORDER := ["dirt", "wood", "stone", "brick", "glass", "window", "door", "roof", "fence", "road", "stairs", "lamp", "rail", "station"]
 const BLOCK_TYPES := {
 	"dirt": {"cost": {"dirt": 1}},
 	"wood": {"cost": {"wood": 1}},
@@ -240,6 +241,8 @@ const BLOCK_TYPES := {
 	"stairs": {"cost": {"wood": 2}},
 	"lamp": {"cost": {"glass": 1, "wood": 1}},
 	"rail": {"cost": {"iron": 1}, "passable": true},
+	# ایستگاه (پروتکل ۷۰): بخشی از ریل که قطار در آن می‌ایستد.
+	"station": {"cost": {"iron": 2, "stone": 1}, "passable": true},
 }
 
 # دستورهای ساخت مواد: ورودی ← خروجی
@@ -279,6 +282,8 @@ const TRAIN_MAX_LINES := 12
 ## سوار شدن بازیکن روی قطار (پروتکل ۶۳): بیشینهٔ فاصلهٔ سوار شدن تا نزدیک‌ترین واگن و فاصلهٔ واگن‌ها پشت سر هم.
 const TRAIN_BOARD_RANGE := 3.0
 const TRAIN_CAR_GAP := 1.5
+## توقف قطار در هر ایستگاه (پروتکل ۷۰)، به ثانیه.
+const TRAIN_STOP_SECONDS := 5.0
 # ماهیگیری: کنار آب یا از روی قایق؛ هر بار ۰ تا ۲ ماهی، با فاصلهٔ زمانی بین دو بار.
 const FISH_COOLDOWN_MS := 3000
 const FISH_RANGE := 4.0
