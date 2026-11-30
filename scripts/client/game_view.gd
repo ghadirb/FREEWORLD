@@ -300,10 +300,26 @@ const QUALITY_MAX := 4
 const Q_RADIUS := [2, 3, 4, 4, 5]
 const Q_SCALE := [0.75, 0.9, 1.0, 1.0, 1.0]
 const Q_SHADOW_DIST := [0.0, 0.0, 70.0, 90.0, 120.0]
+const MOBILE_MAX_RADIUS := 4
 
 
+## روی گوشی فاصلهٔ دید بیشتر از ۴ چانک نمی‌رود (حافظهٔ کم)؛ روی رایانه همان جدول.
 func _radius_for_quality() -> int:
-	return Q_RADIUS[clampi(quality, 0, QUALITY_MAX)]
+	var r: int = Q_RADIUS[clampi(quality, 0, QUALITY_MAX)]
+	return mini(r, MOBILE_MAX_RADIUS) if OS.has_feature("mobile") else r
+
+
+## MSAA و سایهٔ چندبرشی روی گوشی ضعیف (آزمایش‌شده: ۲ گیگ رم) تصویر را خراب می‌کرد؛ فقط روی رایانه روشن می‌شوند.
+static func msaa_for(qi: int, mobile: bool) -> int:
+	if mobile:
+		return Viewport.MSAA_DISABLED
+	return Viewport.MSAA_4X if qi >= 4 else (Viewport.MSAA_2X if qi == 3 else Viewport.MSAA_DISABLED)
+
+
+static func shadow_mode_for(qi: int, mobile: bool) -> int:
+	if mobile or qi <= 2:
+		return DirectionalLight3D.SHADOW_ORTHOGONAL
+	return DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if qi >= 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
 
 func apply_quality(q: int) -> void:
@@ -321,9 +337,9 @@ func _apply_quality_visuals() -> void:
 	sun.shadow_enabled = qi >= 2
 	if qi >= 2:
 		sun.directional_shadow_max_distance = Q_SHADOW_DIST[qi]
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if qi >= 4 else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if qi == 3 else DirectionalLight3D.SHADOW_ORTHOGONAL)
+		sun.directional_shadow_mode = shadow_mode_for(qi, OS.has_feature("mobile"))
 		sun.shadow_blur = 1.5 if qi >= 3 else 1.0
-	vp.msaa_3d = Viewport.MSAA_4X if qi >= 4 else (Viewport.MSAA_2X if qi == 3 else Viewport.MSAA_DISABLED)
+	vp.msaa_3d = msaa_for(qi, OS.has_feature("mobile"))
 
 
 func _setup_environment() -> void:

@@ -3483,6 +3483,9 @@ func test_graphics_tiers() -> void:
 			mono = false
 	check(mono, "each higher tier never lowers distance, resolution or shadow range")
 	check(GV.Q_RADIUS[0] == 2 and GV.Q_SCALE[0] == 0.75 and GV.Q_SHADOW_DIST[0] == 0.0 and GV.Q_RADIUS[2] == 4, "old tiers 0-2 keep their meaning")
+	check(GV.msaa_for(3, true) == Viewport.MSAA_DISABLED and GV.msaa_for(4, true) == Viewport.MSAA_DISABLED, "phones never use MSAA (it broke rendering on a 2 GB phone)")
+	check(GV.shadow_mode_for(4, true) == DirectionalLight3D.SHADOW_ORTHOGONAL and GV.shadow_mode_for(4, false) == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "phones use the single-split shadow, desktop keeps cascades")
+	check(GV.MOBILE_MAX_RADIUS == 4, "phones cap the view radius at 4 chunks")
 	check(St.default_quality() >= 0 and St.default_quality() <= GV.QUALITY_MAX, "default quality is a valid tier")
 	var lang_ok := true
 	for lang in ["fa", "en"]:
