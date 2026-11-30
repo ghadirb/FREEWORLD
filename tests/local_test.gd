@@ -306,7 +306,21 @@ func _run() -> void:
 	var ida: int = int(c.civ["k"][0][0])
 	var idb: int = int(c.civ["k"][1][0])
 	c.civ_op("war", ida, idb, 0.0, 0.0)
+	await create_timer(0.4).timeout
+	ok(c.civ["rel"].is_empty() and server.cs.civ.relation(ida, idb) == 0, "war on a distant kingdom is refused (borders do not touch)")
+	# مرزها را به هم می‌رسانیم: سکونتگاه دوم ۵۰ متر آن‌طرف‌تر روی خشکی
+	var civ_near := Vector2.ZERO
+	var sa: Array = server.cs.civ.items[ida]["s"][0]
+	for ang in range(0, 360, 15):
+		var cn: Vector2 = Vector2(float(sa[0]), float(sa[1])) + Vector2.from_angle(deg_to_rad(float(ang))) * 50.0
+		if civ_near == Vector2.ZERO and server.cs._civ_land(cn.x, cn.y):
+			civ_near = cn
+	ok(civ_near != Vector2.ZERO, "found land 50 m from the first kingdom")
+	server.cs.civ.items[idb]["s"] = [[civ_near.x, civ_near.y]]
+	await create_timer(1.2).timeout   # سقف نرخ درخواست در سرور
+	c.civ_op("war", ida, idb, 0.0, 0.0)
 	ok(await wait_until(func(): return c.civ["rel"].size() == 1 and int(c.civ["rel"][0][2]) == 1, 3.0), "war is declared and reaches the client")
+	await create_timer(1.2).timeout
 	c.civ_op("ally", ida, idb, 0.0, 0.0)
 	await create_timer(0.3).timeout
 	ok(int(c.civ["rel"][0][2]) == 1, "alliance is refused while at war")
