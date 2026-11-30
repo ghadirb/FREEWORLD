@@ -3055,7 +3055,12 @@ func test_modern_city() -> void:
 	check(mc_loc_ok, "modern city and its legend have Persian and English text")
 	var cs = CityState.new(994)
 	var built: int = ScenarioApply.apply(cs, "modern_city")
-	check(built > 2800, "modern city builds a large set of structures (%d blocks)" % built)
+	check(built > 9000 and built < FWConst.MAX_BLOCKS_TOTAL - 6000, "modern city is a dense downtown (%d blocks) and leaves room to build" % built)
+	var doors := 0
+	for v in cs.blocks:
+		if str(cs.blocks[v][0]) == "door":
+			doors += 1
+	check(doors >= 25, "the dense downtown has many enterable buildings (%d door blocks)" % doors)
 	var centre := 0
 	for v in cs.blocks:
 		if absi(v.x - Scenarios.CENTER) < 12 and absi(v.z - Scenarios.CENTER) < 12:

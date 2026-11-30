@@ -104,8 +104,8 @@ const DEFS := {
 	"modern_city": {
 		"seed": 994, "premium": true, "creative": false,
 		"money": 3000, "items": {"wood": 50, "stone": 50, "brick": 25, "glass": 30, "clay": 10},
-		"hour": 9.0, "weather": "clear", "time_speed": 1.0, "forest_growth": false, "npcs": 6,
-		"structures": ["avenue", "cross_street", "glass_towers", "shop_row", "apartment_block", "bus_stop", "city_park", "obelisk"],
+		"hour": 9.0, "weather": "clear", "time_speed": 1.0, "forest_growth": false, "npcs": 12,
+		"structures": ["avenue", "cross_street", "glass_towers", "shop_row", "apartment_block", "bus_stop", "city_park", "obelisk", "downtown"],
 		"trees": 10, "animals": {"rabbit": 4},
 	},
 }
@@ -915,5 +915,59 @@ static func columns(id: String) -> Array:
 	rng.seed = int(d["seed"]) * 7919 + 17
 	var out: Array = []
 	for kind in d["structures"]:
-		out.append_array(structure(str(kind), rng))
+		if str(kind) == "downtown":
+			out.append_array(downtown(out, rng))
+		else:
+			out.append_array(structure(str(kind), rng))
+	return out
+
+
+## مرکز شهر شلوغ (شهر مدرن): شبکهٔ خیابان‌های ۳ بلوکی با چراغ و در هر بلوک تا چهار ساختمان؛ ترکیب قطعی از برج شیشه‌ای،
+## برج مسکونی آجری و مغازه‌های قابل ورود. هر قطعه‌ای که روی سازه‌های قبلی بیفتد (به‌جز جاده و چراغ) رد می‌شود؛ میدان مرکزی خالی می‌ماند.
+static func downtown(existing: Array, rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	var occupied: Dictionary = {}
+	for c in existing:
+		if str(c[4]) == "road" or str(c[4]) == "lamp":
+			continue
+		occupied[Vector2i(int(c[0]), int(c[1]))] = true
+	# خیابان‌ها: x یا z = ±14 و ±42 نسبت به میدان
+	var lines: Array = [-42, -14, 14, 42]
+	for ln in lines:
+		for t in range(-55, 56):
+			for w in range(-1, 2):
+				_col(out, CENTER + ln + w, CENTER + t, 0, 1, "road")
+				_col(out, CENTER + t, CENTER + ln + w, 0, 1, "road")
+			if (t + 55) % 8 == 0 and absi(t) > 14:
+				for off in [-2, 2]:
+					_col(out, CENTER + ln + off, CENTER + t, 0, 3, "wood")
+					_col(out, CENTER + ln + off, CENTER + t, 3, 1, "lamp")
+	var centres: Array = [-35, -22, -6, 6, 22, 34]
+	var n := 0
+	for i in range(centres.size()):
+		for j in range(centres.size()):
+			var ax: int = int(centres[i])
+			var az: int = int(centres[j])
+			if absi(ax) < 14 and absi(az) < 14:
+				continue   # میدان مرکزی خالی می‌ماند
+			n += 1
+			var kind: int = (i * 5 + j * 3 + rng.randi_range(0, 2)) % 5
+			var hw := 3 if kind < 2 else 4
+			var hd := 3
+			var blocked := false
+			for dx in range(-hw - 2, hw + 3):
+				for dz in range(-hd - 2, hd + 3):
+					if occupied.has(Vector2i(CENTER + ax + dx, CENTER + az + dz)):
+						blocked = true
+			if blocked:
+				continue
+			var x: int = CENTER + ax
+			var z: int = CENTER + az
+			match kind:
+				0, 1:
+					_glass_tower(out, x, z, 3, 3 + (i * 2 + j + n) % 5)
+				2:
+					_room_house(out, x, z, 4, 3, 3, "brick" if (i + j) % 2 == 0 else "stone", [-1], [["shop", "store"], ["hall", "shop"], ["shop", "bedroom"]][(i + j) % 3])
+				_:
+					_house(out, x, z, 4, 3, 6 + (i + j) % 4 * 2, "brick" if (i * j) % 2 == 0 else "stone")
 	return out
