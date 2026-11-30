@@ -1761,7 +1761,7 @@ func civ_action(actor: String, op: String, a: int, b: int, x: float, z: float) -
 			_log(actor, "civ_" + op, {"a": a, "b": b})
 			return {"ok": true}
 		"plague", "famine":
-			var target: int = a if a > 0 else civ.kingdom_at(x, z)
+			var target: int = a if a > 0 else civ.kingdom_at(x, z, land)
 			var terr: String = civ.trigger(target, op, day_count)
 			if terr != "":
 				return {"ok": false, "error": terr}
@@ -1801,7 +1801,7 @@ func civ_step(dt: float) -> bool:
 
 
 func civ_public() -> Dictionary:
-	return civ.public()
+	return civ.public(Callable(self, "_civ_land"))
 
 
 func _god_spot_ok(x: float, z: float) -> bool:

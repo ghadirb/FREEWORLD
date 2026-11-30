@@ -122,6 +122,7 @@ func _init() -> void:
 	test_character_not_blocked_by_villagers()
 	test_civilization()
 	test_civ_army()
+	test_civ_cells()
 	test_wild()
 	test_weapons()
 	test_hunger()
@@ -3009,6 +3010,68 @@ func test_modern_city() -> void:
 	check(glass > 200, "the glass towers are really made of glass (%d blocks)" % glass)
 	check(cs.scenario == "modern_city" and cs.scenario_applied and ScenarioApply.apply(cs, "modern_city") == -1, "the world is applied only once")
 	check(Scenarios.start_money("modern_city") == 3000 and int(Scenarios.start_items("modern_city").get("glass", 0)) == 30, "modern city starts with money and glass")
+
+
+func test_civ_cells() -> void:
+	print("[civilization: cell borders]")
+	var Civ = load("res://scripts/server/civ.gd")
+	var all_land := func(_x: float, _z: float) -> bool: return true
+	check(FWConst.PROTOCOL_VERSION >= 68, "protocol bumped for cell borders")
+	var c = Civ.new()
+	var a: int = int(c.found(100.0, 100.0, all_land, 0)["id"])
+	var t: Dictionary = c.territory(all_land)
+	var inside := true
+	for key in t:
+		if Civ.cell_center(key).distance_to(Vector2(100.0, 100.0)) > Civ.SETTLE_RADIUS or int(t[key]) != a:
+			inside = false
+	check(t.size() > 30 and t.size() < 60 and inside, "one settlement claims about a circle of cells (%d)" % t.size())
+	var bd: Array = Civ.border_of(t, a)
+	check(bd.size() > 8 and bd.size() < t.size(), "the border is a ring of cells, smaller than the area (%d of %d)" % [bd.size(), t.size()])
+	check(c.territory(Callable()).is_empty(), "without a land test there is no territory")
+	check(c.territory(all_land) is Dictionary and is_same(c.territory(all_land), t), "territory is cached while nothing changes")
+	# --- دو کشور نزدیک: مرز بدون هم‌پوشانی، سلول به سکونتگاه نزدیک‌تر می‌رسد ---
+	var b: int = int(c.found(180.0, 100.0, all_land, 0)["id"])
+	c.items[b]["s"] = [[130.0, 100.0]]
+	var t2: Dictionary = c.territory(all_land)
+	check(not is_same(t2, t), "moving a settlement recomputes the territory")
+	var nearer_ok := true
+	for key in t2:
+		var ctr: Vector2 = Civ.cell_center(key)
+		var da: float = ctr.distance_to(Vector2(100.0, 100.0))
+		var db: float = ctr.distance_to(Vector2(130.0, 100.0))
+		if (da < db - 0.01 and int(t2[key]) != a) or (db < da - 0.01 and int(t2[key]) != b):
+			nearer_ok = false
+	check(nearer_ok, "every contested cell goes to the nearer settlement")
+	check(c.share_border(a, b, all_land) and c.share_border(b, a, all_land), "touching kingdoms share a border")
+	var mid_left: int = c.kingdom_at(110.0, 100.0, all_land)
+	var mid_right: int = c.kingdom_at(120.0, 100.0, all_land)
+	check(mid_left == a and mid_right == b, "touching a cell picks the kingdom that owns it")
+	var far: int = int(c.found(100.0, 400.0, all_land, 0)["id"])
+	check(not c.share_border(a, far, all_land), "distant kingdoms do not share a border")
+	check(c.area_of(a, all_land) > 0 and c.area_of(far, all_land) > 30, "area counts the cells of each kingdom")
+	# --- دریا: سلول روی آب قلمرو نمی‌شود ---
+	var coast := func(x: float, _z: float) -> bool: return x < 100.0
+	c._terr_sig = ""
+	var t3: Dictionary = c.territory(coast)
+	var dry := true
+	for key in t3:
+		if Civ.cell_center(key).x >= 100.0:
+			dry = false
+	check(t3.size() > 0 and dry, "cells on water never belong to a kingdom")
+	c._terr_sig = ""
+	# --- پیام شبکه ---
+	var pub: Dictionary = c.public(all_land)
+	var row: Array = []
+	for r in pub["terr"]:
+		if int(r[0]) == far:
+			row = r
+	check((pub["terr"] as Array).size() == 3 and int(row[1]) == c.area_of(far, all_land) and (row[2] as Array).size() % 2 == 0 and (row[2] as Array).size() > 0, "the public state carries area and border cells for every kingdom")
+	check((c.public()["terr"] as Array).is_empty() and (c.public()["k"] as Array).size() == 3, "public state without land keeps the old shape")
+	# --- ذخیره: قلمرو از سکونتگاه‌ها ساخته می‌شود و ذخیره‌ای لازم ندارد ---
+	var c2 = Civ.new()
+	c2.load_dict(c.to_dict())
+	check(c2.territory(all_land).size() == c.territory(all_land).size(), "territory is rebuilt identically after load")
+	check(not c.to_dict().has("terr"), "cells are derived, not saved")
 
 
 func test_character_not_blocked_by_villagers() -> void:

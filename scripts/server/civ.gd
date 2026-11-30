@@ -34,6 +34,8 @@ const GROWTH := 0.08
 const STARVE_LOSS := 0.10
 const LOG_MAX := 20
 const PICK_RANGE := SETTLE_RADIUS + 6.0   # فاصلهٔ انتخاب کشور با لمس زمین
+const CELL := 6.0                   # اندازهٔ هر سلول مرزی (متر)
+const MAX_BORDER_CELLS := 1200      # سقف خانه‌های مرزی در هر کشور در پیام شبکه
 
 const PEACE := 0
 const WAR := 1
@@ -44,6 +46,8 @@ var rel: Dictionary = {}        # "کوچک,بزرگ" -> WAR | ALLY (نبودن 
 var history: Array = []         # [روز، کد، الف، ب] — جدیدترین آخر
 var next_id: int = 1
 var _acc: float = 0.0
+var _terr_sig: String = ""      # امضای سکونتگاه‌ها؛ قلمرو فقط وقتی دوباره حساب می‌شود که عوض شود
+var _terr: Dictionary = {}      # Vector2i(سلول) -> شناسهٔ کشور مالک
 
 
 static func pair_key(a: int, b: int) -> String:
@@ -111,8 +115,104 @@ func found(x: float, z: float, land: Callable, day: int) -> Dictionary:
 	return {"ok": true, "id": id}
 
 
-## کشوری که مرزش روی نقطهٔ لمس‌شده است (نزدیک‌ترین)؛ 0 اگر هیچ‌کدام.
-func kingdom_at(x: float, z: float) -> int:
+## ---------------- قلمرو سلولی ----------------
+## هر سلول ۶×۶ متر با مرکزش در شعاع یک سکونتگاه و روی خشکی است؛ اگر چند کشور ادعا کنند، سکونتگاه نزدیک‌تر می‌برد
+## (مساوی ← شناسهٔ کوچک‌تر). پس مرز دو کشور هم‌پوشانی ندارد، کنار دریا بریده می‌شود و قطعی است.
+
+static func cell_of(x: float, z: float) -> Vector2i:
+	return Vector2i(floori(x / CELL), floori(z / CELL))
+
+
+static func cell_center(c: Vector2i) -> Vector2:
+	return Vector2((float(c.x) + 0.5) * CELL, (float(c.y) + 0.5) * CELL)
+
+
+func _signature() -> String:
+	var ids: Array = items.keys()
+	ids.sort()
+	var sig := ""
+	for id in ids:
+		sig += "%d:" % int(id)
+		for s in items[id]["s"]:
+			sig += "%.1f,%.1f;" % [float(s[0]), float(s[1])]
+		sig += "|"
+	return sig
+
+
+## قلمرو همهٔ کشورها: {سلول: مالک}. بدون land معتبر خالی برمی‌گرداند. نتیجه تا تغییر سکونتگاه‌ها نگه داشته می‌شود.
+func territory(land: Callable) -> Dictionary:
+	if not land.is_valid():
+		return {}
+	var sig := _signature()
+	if sig == _terr_sig:
+		return _terr
+	var best_d: Dictionary = {}
+	var owner: Dictionary = {}
+	var ids: Array = items.keys()
+	ids.sort()
+	for id in ids:
+		for s in items[id]["s"]:
+			var sp := Vector2(float(s[0]), float(s[1]))
+			var c0 := cell_of(sp.x - SETTLE_RADIUS, sp.y - SETTLE_RADIUS)
+			var c1 := cell_of(sp.x + SETTLE_RADIUS, sp.y + SETTLE_RADIUS)
+			for cx in range(c0.x, c1.x + 1):
+				for cz in range(c0.y, c1.y + 1):
+					var key := Vector2i(cx, cz)
+					var d: float = cell_center(key).distance_to(sp)
+					if d > SETTLE_RADIUS:
+						continue
+					if not best_d.has(key) or d < float(best_d[key]) - 0.001:
+						best_d[key] = d
+						owner[key] = int(id)
+	for key in owner.keys():
+		var ctr: Vector2 = cell_center(key)
+		if not _land_ok(land, ctr.x, ctr.y):
+			owner.erase(key)
+	_terr = owner
+	_terr_sig = sig
+	return _terr
+
+
+## خانه‌های مرزی یک کشور: سلولی که دست‌کم یکی از چهار همسایه‌اش مال این کشور نیست.
+static func border_of(terr: Dictionary, id: int) -> Array:
+	var out: Array = []
+	for key in terr:
+		if int(terr[key]) != id:
+			continue
+		for n in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if int(terr.get(key + n, 0)) != id:
+				out.append(key)
+				break
+	return out
+
+
+func area_of(id: int, land: Callable) -> int:
+	var n := 0
+	var t: Dictionary = territory(land)
+	for key in t:
+		if int(t[key]) == id:
+			n += 1
+	return n
+
+
+## دو کشور مرز مشترک دارند (سلول‌هایشان کنار هم است).
+func share_border(a: int, b: int, land: Callable) -> bool:
+	var t: Dictionary = territory(land)
+	for key in t:
+		if int(t[key]) != a:
+			continue
+		for n in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if int(t.get(key + n, 0)) == b:
+				return true
+	return false
+
+
+## کشوری که مرزش روی نقطهٔ لمس‌شده است: اگر land بدهید اول مالک سلول؛ وگرنه (یا بیرون از قلمرو) نزدیک‌ترین سکونتگاه.
+func kingdom_at(x: float, z: float, land: Callable = Callable()) -> int:
+	if land.is_valid():
+		var o := int(territory(land).get(cell_of(x, z), 0))
+		if o > 0:
+			return o
 	var best := 0
 	var best_d := PICK_RANGE
 	for id in items:
@@ -367,7 +467,7 @@ func _collapse(day: int) -> void:
 			history.pop_back()
 
 
-func public() -> Dictionary:
+func public(land: Callable = Callable()) -> Dictionary:
 	var kl: Array = []
 	var ids: Array = items.keys()
 	ids.sort()
@@ -379,7 +479,21 @@ func public() -> Dictionary:
 	for key in rel:
 		var parts: PackedStringArray = str(key).split(",")
 		rl.append([int(parts[0]), int(parts[1]), int(rel[key])])
-	return {"k": kl, "rel": rl, "log": history.duplicate(true)}
+	var tl: Array = []
+	if land.is_valid():
+		var terr: Dictionary = territory(land)
+		var area: Dictionary = {}
+		for key in terr:
+			area[int(terr[key])] = int(area.get(int(terr[key]), 0)) + 1
+		for id in ids:
+			var flat: Array = []
+			for c in border_of(terr, int(id)):
+				if flat.size() >= MAX_BORDER_CELLS * 2:
+					break
+				flat.append(c.x)
+				flat.append(c.y)
+			tl.append([int(id), int(area.get(int(id), 0)), flat])
+	return {"k": kl, "rel": rl, "log": history.duplicate(true), "terr": tl}
 
 
 func to_dict() -> Dictionary:

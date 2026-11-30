@@ -1206,6 +1206,9 @@ func _sync_civ() -> void:
 		_civ_marks.queue_free()
 	_civ_marks = Node3D.new()
 	add_child(_civ_marks)
+	var terr_by_id: Dictionary = {}
+	for t in client.civ.get("terr", []):
+		terr_by_id[int(t[0])] = t
 	for k in client.civ.get("k", []):
 		var col: Color = FWConst.CIV_COLORS[int(k[2]) % FWConst.CIV_COLORS.size()]
 		var mat := StandardMaterial3D.new()
@@ -1213,21 +1216,40 @@ func _sync_civ() -> void:
 		mat.albedo_color = Color(col.r, col.g, col.b, 0.7)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		var capital := true
+		var flat: Array = (terr_by_id.get(int(k[0]), []) as Array)
+		var cells: Array = flat[2] if flat.size() >= 3 else []
+		if cells.size() >= 2:
+			# مرز سلولی: یک خانهٔ تخت روی هر سلول مرزی (یک MultiMesh برای هر کشور)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			var bm := BoxMesh.new()
+			bm.size = Vector3(Civ.CELL * 0.94, 0.3, Civ.CELL * 0.94)
+			mm.mesh = bm
+			mm.instance_count = int(cells.size() / 2)
+			for i in range(mm.instance_count):
+				var ctr: Vector2 = Civ.cell_center(Vector2i(int(cells[i * 2]), int(cells[i * 2 + 1])))
+				mm.set_instance_transform(i, Transform3D(Basis(), Vector3(ctr.x, client.mirror.ground_height(ctr.x, ctr.y) + 0.3, ctr.y)))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = mat
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_civ_marks.add_child(mmi)
 		for s in k[7]:
 			var x: float = float(s[0])
 			var z: float = float(s[1])
 			var gy: float = client.mirror.ground_height(x, z)
-			var ring := MeshInstance3D.new()
-			var tm := TorusMesh.new()
-			tm.inner_radius = Civ.SETTLE_RADIUS - 0.4
-			tm.outer_radius = Civ.SETTLE_RADIUS
-			tm.rings = 32
-			tm.ring_segments = 4
-			ring.mesh = tm
-			ring.material_override = mat
-			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			ring.position = Vector3(x, gy + 0.3, z)
-			_civ_marks.add_child(ring)
+			if cells.size() < 2:   # دلیل: سرور قدیمی مرز سلولی نمی‌فرستد؛ حلقهٔ دایره‌ای قبلی
+				var ring := MeshInstance3D.new()
+				var tm := TorusMesh.new()
+				tm.inner_radius = Civ.SETTLE_RADIUS - 0.4
+				tm.outer_radius = Civ.SETTLE_RADIUS
+				tm.rings = 32
+				tm.ring_segments = 4
+				ring.mesh = tm
+				ring.material_override = mat
+				ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				ring.position = Vector3(x, gy + 0.3, z)
+				_civ_marks.add_child(ring)
 			var h: float = 16.0 if capital else 6.0
 			var pillar := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
