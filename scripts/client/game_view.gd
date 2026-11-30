@@ -45,6 +45,8 @@ var streamer
 var sun: DirectionalLight3D
 var env: Environment
 var _rain: CPUParticles3D
+var _motes: CPUParticles3D
+var _is_daytime := true
 ## داخل ساختمان: اتاق بالای آسمان شهر ساخته می‌شود تا با زمین و آب قاطی نشود.
 var inside_id: int = 0
 var _furn_mesh: MeshInstance3D
@@ -260,6 +262,39 @@ func _weather_light() -> float:
 	return 1.0
 
 
+## گرده و غبار شناور دور دوربین؛ فقط سطح ۳ و ۴، روز و بیرون از زیرزمین.
+func _update_motes() -> void:
+	var n: int = Q_MOTES[clampi(quality, 0, QUALITY_MAX)]
+	if n <= 0:
+		if _motes != null:
+			_motes.emitting = false
+		return
+	if _motes == null:
+		_motes = CPUParticles3D.new()
+		_motes.lifetime = 6.0
+		_motes.preprocess = 6.0
+		_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_motes.emission_box_extents = Vector3(14, 3, 14)
+		_motes.direction = Vector3(0.3, 0.2, 0.1)
+		_motes.spread = 180.0
+		_motes.gravity = Vector3(0, 0.05, 0)
+		_motes.initial_velocity_min = 0.1
+		_motes.initial_velocity_max = 0.35
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.06, 0.06)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.96, 0.8, 0.55)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		qm.material = mat
+		_motes.mesh = qm
+		_motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_motes)
+	_motes.amount = n
+	_motes.emitting = client.mine_id == "" and client.weather != "rain" and _is_daytime
+
+
 ## باران: ذره‌های سبک که دور کانون دوربین می‌افتند (فقط وقتی هوا بارانی است).
 func _update_rain() -> void:
 	if _rain == null:
@@ -301,6 +336,13 @@ const Q_RADIUS := [2, 3, 4, 4, 5]
 const Q_SCALE := [0.75, 0.9, 1.0, 1.0, 1.0]
 const Q_SHADOW_DIST := [0.0, 0.0, 70.0, 90.0, 120.0]
 const MOBILE_MAX_RADIUS := 4
+## تفاوت سطح‌های ۲ تا ۴ روی گوشی (بدون MSAA و بدون برش‌های اضافه، پس برای رندر امن‌اند):
+## تفکیک سایه (اندازهٔ اطلس)، کنتراست نور (خورشید قوی‌تر و نور محیطی ضعیف‌تر ⇒ سایه‌ها خواناتر)
+## و ذرات هوا (گرده و غبار شناور). نور و اطلس هزینهٔ پردازشی تازه ندارند.
+const Q_ATLAS := [1024, 1024, 1024, 2048, 2048]
+const Q_SUN_MULT := [1.0, 1.0, 1.0, 1.12, 1.22]
+const Q_AMBIENT_MULT := [1.0, 1.0, 1.0, 0.9, 0.8]
+const Q_MOTES := [0, 0, 0, 30, 60]
 
 
 ## روی گوشی فاصلهٔ دید بیشتر از ۴ چانک نمی‌رود (حافظهٔ کم)؛ روی رایانه همان جدول.
@@ -314,6 +356,14 @@ static func msaa_for(qi: int, mobile: bool) -> int:
 	if mobile:
 		return Viewport.MSAA_DISABLED
 	return Viewport.MSAA_4X if qi >= 4 else (Viewport.MSAA_2X if qi == 3 else Viewport.MSAA_DISABLED)
+
+
+## اندازهٔ اطلس سایه: روی گوشی حداکثر ۲۰۴۸ (حافظهٔ کم)، روی رایانه برای سطح ۳ و ۴ تا ۴۰۹۶.
+static func atlas_for(qi: int, mobile: bool) -> int:
+	var a: int = Q_ATLAS[clampi(qi, 0, QUALITY_MAX)]
+	if not mobile and qi >= 3:
+		return 4096
+	return a
 
 
 static func shadow_mode_for(qi: int, mobile: bool) -> int:
@@ -340,6 +390,9 @@ func _apply_quality_visuals() -> void:
 		sun.directional_shadow_mode = shadow_mode_for(qi, OS.has_feature("mobile"))
 		sun.shadow_blur = 1.5 if qi >= 3 else 1.0
 	vp.msaa_3d = msaa_for(qi, OS.has_feature("mobile"))
+	if qi >= 2:
+		RenderingServer.directional_shadow_atlas_set_size(atlas_for(qi, OS.has_feature("mobile")), false)
+	_update_motes()
 
 
 func _setup_environment() -> void:
@@ -1372,6 +1425,9 @@ func _process(delta: float) -> void:
 	env.fog_density = lerpf(env.fog_density, _fog_base() * _weather_fog() * (1.0 if mode == "life" else 0.22), minf(dt * 3.0, 1.0))
 	if not underground:
 		_update_rain()
+	if _motes != null:
+		_motes.position = cam.focus + Vector3(0, 2.5, 0)
+		_motes.emitting = not underground and client.weather != "rain" and _is_daytime and quality >= 3
 	water.position = Vector3(snappedf(cam.focus.x, 16.0), 0.0, snappedf(cam.focus.z, 16.0))
 	_time = lerpf(_time + dt * FWConst.TIME_SCALE * client.time_speed, client.world_time, minf(dt * 0.5, 1.0))
 	if not underground:
@@ -2390,7 +2446,8 @@ func _update_sky(h: float) -> void:
 	var night_col := Color(0.45, 0.55, 1.0)
 	var col := night_col.lerp(day_col, light).lerp(dusk_col, dusk * 0.6 * light)
 	sun.light_color = col
-	sun.light_energy = lerpf(0.2, 0.85, light) * _weather_light()
+	var qi_l := clampi(quality, 0, QUALITY_MAX)
+	sun.light_energy = lerpf(0.2, 0.85, light) * _weather_light() * Q_SUN_MULT[qi_l]
 	var top := Color(0.02, 0.03, 0.09).lerp(Color(0.26, 0.52, 0.88), light)
 	var horizon := Color(0.05, 0.07, 0.15).lerp(Color(0.7, 0.84, 0.95), light).lerp(Color(0.96, 0.58, 0.34), dusk * 0.7)
 	if str(client.mirror.world.climate) == "moon":
@@ -2414,5 +2471,9 @@ func _update_sky(h: float) -> void:
 	sky_mat.ground_horizon_color = horizon
 	sky_mat.ground_bottom_color = top.darkened(0.3)
 	env.ambient_light_color = Color(0.13, 0.17, 0.32).lerp(Color(0.62, 0.68, 0.78), light)
-	env.ambient_light_energy = lerpf(0.9, 0.7, light)
+	env.ambient_light_energy = lerpf(0.9, 0.7, light) * Q_AMBIENT_MULT[qi_l]
 	env.fog_light_color = horizon
+	var day_now := light > 0.3
+	if day_now != _is_daytime:
+		_is_daytime = day_now
+		_update_motes()

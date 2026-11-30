@@ -3486,6 +3486,13 @@ func test_graphics_tiers() -> void:
 	check(GV.msaa_for(3, true) == Viewport.MSAA_DISABLED and GV.msaa_for(4, true) == Viewport.MSAA_DISABLED, "phones never use MSAA (it broke rendering on a 2 GB phone)")
 	check(GV.shadow_mode_for(4, true) == DirectionalLight3D.SHADOW_ORTHOGONAL and GV.shadow_mode_for(4, false) == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "phones use the single-split shadow, desktop keeps cascades")
 	check(GV.MOBILE_MAX_RADIUS == 4, "phones cap the view radius at 4 chunks")
+	# سطح‌های ۲ تا ۴ روی گوشی باید واقعاً متفاوت باشند (و همچنان امن)
+	check(GV.atlas_for(2, true) < GV.atlas_for(3, true) and GV.atlas_for(4, true) <= 2048, "phone shadow detail rises with tier but stays within 2048")
+	check(GV.atlas_for(4, false) == 4096 and GV.atlas_for(1, false) == 1024, "desktop high tiers use the 4096 shadow atlas")
+	check(GV.Q_SUN_MULT[2] < GV.Q_SUN_MULT[3] and GV.Q_SUN_MULT[3] < GV.Q_SUN_MULT[4], "sun contrast rises across tiers 2-4")
+	check(GV.Q_AMBIENT_MULT[2] > GV.Q_AMBIENT_MULT[3] and GV.Q_AMBIENT_MULT[3] > GV.Q_AMBIENT_MULT[4], "ambient fill falls across tiers 2-4")
+	check(GV.Q_MOTES[2] == 0 and GV.Q_MOTES[3] > 0 and GV.Q_MOTES[4] > GV.Q_MOTES[3] and GV.Q_MOTES[4] <= 100, "air motes only on tiers 3-4 and stay few")
+	check(GV.Q_SUN_MULT[0] == 1.0 and GV.Q_SUN_MULT[1] == 1.0 and GV.Q_AMBIENT_MULT[1] == 1.0, "tiers 0-1 lighting unchanged")
 	check(St.default_quality() >= 0 and St.default_quality() <= GV.QUALITY_MAX, "default quality is a valid tier")
 	var lang_ok := true
 	for lang in ["fa", "en"]:
