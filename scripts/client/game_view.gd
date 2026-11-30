@@ -294,22 +294,40 @@ func _fog_base() -> float:
 	return 1.6 / (float(_radius_for_quality()) * FWConst.CHUNK_SIZE)
 
 
+## پنج سطح کیفیت: ۰ اقتصادی (گوشی ضعیف)، ۱ متعادل، ۲ بالا، ۳ خیلی بالا، ۴ حداکثر.
+## سطح‌های ۰ تا ۲ مثل قبل‌اند؛ سایهٔ نرم گوشه‌ها (AO) روی همهٔ سطح‌ها روشن است چون تقریباً هزینه‌ای ندارد.
+const QUALITY_MAX := 4
+const Q_RADIUS := [2, 3, 4, 4, 5]
+const Q_SCALE := [0.75, 0.9, 1.0, 1.0, 1.0]
+const Q_SHADOW_DIST := [0.0, 0.0, 70.0, 90.0, 120.0]
+
+
 func _radius_for_quality() -> int:
-	return [2, 3, 4][clampi(quality, 0, 2)]
+	return Q_RADIUS[clampi(quality, 0, QUALITY_MAX)]
 
 
 func apply_quality(q: int) -> void:
-	quality = q
+	quality = clampi(q, 0, QUALITY_MAX)
 	streamer.set_radius(_radius_for_quality())
-	sun.shadow_enabled = quality >= 2
+	_apply_quality_visuals()
 	env.fog_density = _fog_base()
-	get_viewport().scaling_3d_scale = [0.75, 0.9, 1.0][clampi(quality, 0, 2)]
+
+
+## بخش‌های بصری وابسته به سطح کیفیت: مقیاس رندر، سایه (فاصله و تعداد برش)، MSAA.
+func _apply_quality_visuals() -> void:
+	var qi := clampi(quality, 0, QUALITY_MAX)
+	var vp := get_viewport()
+	vp.scaling_3d_scale = Q_SCALE[qi]
+	sun.shadow_enabled = qi >= 2
+	if qi >= 2:
+		sun.directional_shadow_max_distance = Q_SHADOW_DIST[qi]
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if qi >= 4 else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if qi == 3 else DirectionalLight3D.SHADOW_ORTHOGONAL)
+		sun.shadow_blur = 1.5 if qi >= 3 else 1.0
+	vp.msaa_3d = Viewport.MSAA_4X if qi >= 4 else (Viewport.MSAA_2X if qi == 3 else Viewport.MSAA_DISABLED)
 
 
 func _setup_environment() -> void:
 	sun = DirectionalLight3D.new()
-	sun.shadow_enabled = quality >= 2
-	sun.directional_shadow_max_distance = 70.0
 	add_child(sun)
 	sky_mat = ProceduralSkyMaterial.new()
 	var sky := Sky.new()
@@ -320,12 +338,13 @@ func _setup_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.fog_enabled = true
 	env.fog_density = _fog_base()
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 6.0
 	env.fog_sky_affect = 0.25
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	get_viewport().scaling_3d_scale = [0.75, 0.9, 1.0][clampi(quality, 0, 2)]
+	_apply_quality_visuals()
 
 
 func _setup_water() -> void:

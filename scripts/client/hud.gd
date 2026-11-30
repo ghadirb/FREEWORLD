@@ -3207,8 +3207,8 @@ func _build_menu_panel() -> void:
 	var q := HBoxContainer.new()
 	q.add_theme_constant_override("separation", 8)
 	v.add_child(q)
-	for i in range(3):
-		var b := UiTheme.button(Loc.t(["q_low", "q_med", "q_high"][i]), Vector2(0, 56))
+	for i in range(5):
+		var b := UiTheme.button(Loc.t(["q_low", "q_med", "q_high", "q_great", "q_max"][i]), Vector2(0, 56))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): quality_changed.emit(i))
 		q.add_child(b)

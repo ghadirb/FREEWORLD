@@ -32,6 +32,29 @@ func add_poly(points: Array, inside: Vector3, col: Color) -> void:
 		idx.append(base + i + 1)
 
 
+## چهارضلعی با روشنایی جداگانهٔ هر رأس (AO): ao چهار ضریب ۰..۱ به ترتیب نقاط است؛ قطر مثلث‌بندی طوری انتخاب می‌شود که شیب تیرگی ناجور نشود.
+func add_quad_ao(points: Array, inside: Vector3, col: Color, ao: Array) -> void:
+	var n: Vector3 = (points[1] - points[0]).cross(points[2] - points[0]).normalized()
+	var centroid: Vector3 = (points[0] + points[1] + points[2] + points[3]) * 0.25
+	var ordered: Array = points.duplicate()
+	var shades: Array = ao.duplicate()
+	if n.dot(centroid - inside) < 0.0:
+		n = -n
+	else:
+		ordered.reverse()
+		shades.reverse()
+	var base := verts.size()
+	for i in range(4):
+		verts.append(ordered[i])
+		norms.append(n)
+		var f: float = shades[i]
+		cols.append(Color(col.r * f, col.g * f, col.b * f, col.a))
+	if float(shades[0]) + float(shades[2]) < float(shades[1]) + float(shades[3]):
+		idx.append_array(PackedInt32Array([base, base + 1, base + 3, base + 1, base + 2, base + 3]))
+	else:
+		idx.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3]))
+
+
 func add_box(center: Vector3, size: Vector3, col: Color) -> void:
 	var h := size * 0.5
 	var c := center

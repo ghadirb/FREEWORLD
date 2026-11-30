@@ -19,6 +19,8 @@ const TINTS := [
 	Color.WHITE, Color("d9483b"), Color("e8892b"), Color("f0c93a"), Color("5aae4a"), Color("2fa3a0"),
 	Color("3d6fd1"), Color("8656c9"), Color("e078b0"), Color("f2f2ee"), Color("8a8d92"), Color("2e3035"),
 ]
+## روشنایی گوشهٔ وجه بر حسب تعداد همسایهٔ مات (۰ = گوشهٔ بسته، ۳ = باز)
+const AO_LEVELS := [0.5, 0.7, 0.86, 1.0]
 const OPAQUE := ["dirt", "wood", "stone", "brick", "roof"]
 const CLEAR := ["glass", "window"]
 
@@ -29,6 +31,7 @@ var _dirty: Dictionary = {}
 var _mat_solid: StandardMaterial3D
 var _mat_clear: StandardMaterial3D
 var _mat_glow: StandardMaterial3D
+var ao_enabled: bool = true
 var _reindex_pending: bool = false
 var _reindex_wait: float = 0.0
 
@@ -183,10 +186,25 @@ func _cube(mb, v: Vector3i, c: Vector3, col: Color, clear_block: bool) -> void:
 	for d in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
 		if _hidden(_type_at(v + d), clear_block):
 			continue
-		_face(mb, c, d, col)
+		_face(mb, c, d, col, not clear_block, v)
 
 
-func _face(mb, c: Vector3, d: Vector3i, col: Color) -> void:
+## آیا بلوک مات است (برای سایهٔ نرم گوشه‌ها)؟
+func _solid_at(v: Vector3i) -> int:
+	return 1 if OPAQUE.has(_type_at(v)) else 0
+
+
+## تیرگی یک گوشهٔ وجه: قاعدهٔ کلاسیک AO بلوکی (دو همسایهٔ کناری و یک همسایهٔ قطری).
+func _corner_ao(v: Vector3i, d: Vector3i, ui: Vector3i, wi: Vector3i, su: int, sw: int) -> float:
+	var b := v + d
+	var s1 := _solid_at(b + ui * su)
+	var s2 := _solid_at(b + wi * sw)
+	var cn := _solid_at(b + ui * su + wi * sw)
+	var level := 0 if (s1 == 1 and s2 == 1) else 3 - (s1 + s2 + cn)
+	return AO_LEVELS[level]
+
+
+func _face(mb, c: Vector3, d: Vector3i, col: Color, use_ao: bool = false, v: Vector3i = Vector3i.ZERO) -> void:
 	var n := Vector3(d)
 	var u := Vector3.RIGHT
 	var w := Vector3.BACK
@@ -203,7 +221,18 @@ func _face(mb, c: Vector3, d: Vector3i, col: Color) -> void:
 	else:
 		shade = col.darkened(0.05 if d.x != 0 else 0.1)
 	shade.a = col.a
-	mb.add_poly([f - u * 0.5 - w * 0.5, f + u * 0.5 - w * 0.5, f + u * 0.5 + w * 0.5, f - u * 0.5 + w * 0.5], c, shade)
+	var pts := [f - u * 0.5 - w * 0.5, f + u * 0.5 - w * 0.5, f + u * 0.5 + w * 0.5, f - u * 0.5 + w * 0.5]
+	if use_ao and ao_enabled:
+		var ui := Vector3i.RIGHT
+		var wi := Vector3i.BACK
+		if d.x != 0:
+			ui = Vector3i.UP
+		elif d.z != 0:
+			wi = Vector3i.UP
+		var ao := [_corner_ao(v, d, ui, wi, -1, -1), _corner_ao(v, d, ui, wi, 1, -1), _corner_ao(v, d, ui, wi, 1, 1), _corner_ao(v, d, ui, wi, -1, 1)]
+		mb.add_quad_ao(pts, c, shade, ao)
+		return
+	mb.add_poly(pts, c, shade)
 
 
 func _fence(mb, v: Vector3i, c: Vector3, col: Color) -> void:

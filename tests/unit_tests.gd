@@ -116,6 +116,7 @@ func _init() -> void:
 	test_pro_build()
 	test_modern_city()
 	test_merchant_bazaar()
+	test_graphics_tiers()
 	test_voyage()
 	test_rocket_build()
 	test_space_war()
@@ -3455,6 +3456,43 @@ func test_merchant_bazaar() -> void:
 	var cs2 = CityState.new(int(Scenarios.def("merchant_city")["seed"]))
 	ScenarioApply.apply(cs2, "merchant_city")
 	check(cs2.blocks.size() == cs.blocks.size(), "the bazaar is deterministic from the seed")
+
+
+func test_graphics_tiers() -> void:
+	print("[graphics tiers]")
+	var MB = load("res://scripts/client/mesh_builder.gd")
+	var BV = load("res://scripts/client/block_view.gd")
+	var GV = load("res://scripts/client/game_view.gd")
+	var St = load("res://scripts/client/settings.gd")
+	# چهارضلعی AO: چهار رأس، شش اندیس، و روشنایی رأس‌ها همان ضرایب است
+	var mb = MB.new()
+	mb.add_quad_ao([Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(1, 1, 0), Vector3(0, 1, 0)], Vector3(0.5, 0.5, 1.0), Color(0.8, 0.8, 0.8), [1.0, 0.5, 1.0, 0.5])
+	check(mb.verts.size() == 4 and mb.idx.size() == 6, "AO quad has four vertices and two triangles")
+	check(absf(mb.cols[1].r - 0.4) < 0.001 and absf(mb.cols[0].r - 0.8) < 0.001, "AO quad darkens only the shaded corners")
+	# جهت وجه باید دقیقاً مثل add_poly باشد (همان قاعدهٔ ساعتگرد گودو)
+	var ref = MB.new()
+	ref.add_poly([Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(1, 1, 0), Vector3(0, 1, 0)], Vector3(0.5, 0.5, 1.0), Color(0.8, 0.8, 0.8))
+	var n_ao: Vector3 = (mb.verts[mb.idx[1]] - mb.verts[mb.idx[0]]).cross(mb.verts[mb.idx[2]] - mb.verts[mb.idx[0]])
+	var n_ref: Vector3 = (ref.verts[ref.idx[1]] - ref.verts[ref.idx[0]]).cross(ref.verts[ref.idx[2]] - ref.verts[ref.idx[0]])
+	check(n_ao.dot(n_ref) > 0.0 and mb.norms[0].is_equal_approx(ref.norms[0]), "AO quad winding and normal match the plain polygon")
+	# سطح‌های کیفیت
+	check(GV.QUALITY_MAX == 4 and GV.Q_RADIUS.size() == 5 and GV.Q_SCALE.size() == 5 and GV.Q_SHADOW_DIST.size() == 5, "five quality tiers are defined")
+	var mono := true
+	for i in range(1, 5):
+		if GV.Q_RADIUS[i] < GV.Q_RADIUS[i - 1] or GV.Q_SCALE[i] < GV.Q_SCALE[i - 1] or GV.Q_SHADOW_DIST[i] < GV.Q_SHADOW_DIST[i - 1]:
+			mono = false
+	check(mono, "each higher tier never lowers distance, resolution or shadow range")
+	check(GV.Q_RADIUS[0] == 2 and GV.Q_SCALE[0] == 0.75 and GV.Q_SHADOW_DIST[0] == 0.0 and GV.Q_RADIUS[2] == 4, "old tiers 0-2 keep their meaning")
+	check(St.default_quality() >= 0 and St.default_quality() <= GV.QUALITY_MAX, "default quality is a valid tier")
+	var lang_ok := true
+	for lang in ["fa", "en"]:
+		Loc.lang = lang
+		for k in ["q_low", "q_med", "q_high", "q_great", "q_max"]:
+			if Loc.t(k) == k:
+				lang_ok = false
+	Loc.lang = "fa"
+	check(lang_ok, "all five tier names have Persian and English text")
+	check(BV.AO_LEVELS.size() == 4 and BV.AO_LEVELS[3] == 1.0 and BV.AO_LEVELS[0] < BV.AO_LEVELS[1], "AO levels go from dark closed corner to full light")
 
 
 func test_voyage() -> void:

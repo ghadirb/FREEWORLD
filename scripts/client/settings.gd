@@ -30,8 +30,12 @@ static func set_value(key: String, value: Variant) -> void:
 	_save()
 
 
+## پیش‌فرض بار اول بر اساس دستگاه: گوشی با هستهٔ کم ۰ (اقتصادی)، گوشی قوی‌تر ۱، رایانه ۲.
+## کاربر هر زمان از منو عوضش می‌کند و انتخابش ذخیره می‌شود.
 static func default_quality() -> int:
-	return 0 if OS.has_feature("mobile") else 1
+	if not OS.has_feature("mobile"):
+		return 2
+	return 1 if OS.get_processor_count() >= 8 else 0
 
 
 static func token_for(host: String, port: int, player_name: String) -> String:
