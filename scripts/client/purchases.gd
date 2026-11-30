@@ -40,6 +40,7 @@ static func products() -> Dictionary:
 			out["world_" + str(wid)] = {"kind": "world", "ref": str(wid)}
 	out[AD_FREE] = {"kind": "flag", "ref": AD_FREE}
 	out["slots_worlds"] = {"kind": "flag", "ref": Entitlements.MORE_WORLDS}
+	out["pro_build"] = {"kind": "flag", "ref": Entitlements.PRO_BUILD}
 	return out
 
 

@@ -166,6 +166,7 @@ var _race_title: Label
 var _race_start_btn: Button
 var _forest_btn: Button
 var _cap_btns: Dictionary = {}
+var _region_btns: Dictionary = {}
 var _fly_pad: HBoxContainer
 var _race_panel: PanelContainer
 var _race_best: Label
@@ -2837,6 +2838,28 @@ func _build_admin_panel() -> void:
 			_cap_btns[k].button_pressed = (int(k) == client.cap_scale)
 	client.world_changed.connect(_sync_caps)
 	_sync_caps.call()
+	v.add_child(_label(Loc.t("law_region_tier"), 22, Color("c8f08a")))
+	var regrow := HBoxContainer.new()
+	regrow.add_theme_constant_override("separation", 8)
+	v.add_child(regrow)
+	var _sync_regions := func():
+		for k in _region_btns:
+			_region_btns[k].button_pressed = (int(k) == client.region_tier)
+	for rt in FWConst.REGION_TIERS:
+		var rb := UiTheme.button(Loc.t("region_tier_" + str(int(rt))), Vector2(0, 56))
+		rb.toggle_mode = true
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rb.pressed.connect(func():
+			if int(rt) == 2 and not Entitlements.pro_build_open():
+				toast(Loc.t("region_pro_locked"), Color("e8c870"))
+				_sync_regions.call()
+				return
+			client.set_world("region_tier", int(rt)))
+		regrow.add_child(rb)
+		_region_btns[int(rt)] = rb
+	v.add_child(_label(Loc.t("region_tier_warn"), 18, Color("e8c870")))
+	client.world_changed.connect(_sync_regions)
+	_sync_regions.call()
 	if client.local_server != null and host_info == "":
 		v.add_child(_label(Loc.t("voyage_title"), 22, Color("c8f08a")))
 		v.add_child(_label(Loc.t("voyage_hint"), 18, Color("e8c870")))

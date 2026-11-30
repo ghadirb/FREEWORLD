@@ -1,7 +1,7 @@
 extends RefCounted
 ## ثابت‌های مشترک بین سرور و کلاینت.
 
-const PROTOCOL_VERSION := 66
+const PROTOCOL_VERSION := 67
 # ترافیک شبکه با DTLS رمز می‌شود (نسخهٔ ۴ به بعد). فقط برای عیب‌یابی خاموش شود.
 const USE_DTLS := true
 const DEFAULT_PORT := 7777
@@ -699,6 +699,21 @@ const SOCIAL_GAP := 2.0          # نزدیک‌تر از این به هم‌ن�
 
 static func scaled_cap(base: int, scale: int) -> int:
 	return base * (scale if CAP_SCALES.has(scale) else 1)
+
+
+# ابزار ساخت حرفه‌ای (مرحلهٔ B2، docs/MONETIZATION.md): قدر ۲ جعبهٔ پر کردن/پاک کردن/کپی/چسباندن را تا ۳۲ در هر ضلع و ۴۰۹۶ خانه می‌برد.
+# فقط راحتی است، نه قدرت: سقف بلوک هر بازیکن و کل جهان (و هزینهٔ مواد در حالت معمولی) همان است.
+const REGION_TIERS := [1, 2]
+const REGION_PRO_SIDE := 32
+const REGION_PRO_VOLUME := 4096
+
+
+static func region_side(tier: int) -> int:
+	return REGION_PRO_SIDE if tier == 2 else REGION_MAX_SIDE
+
+
+static func region_volume(tier: int) -> int:
+	return REGION_PRO_VOLUME if tier == 2 else REGION_MAX_VOLUME
 
 # سفر بین سیاره‌ها (پروتکل ۵۹، docs/VOYAGE.md): مقصد ← جهان آمادهٔ همان سیاره. هزینه در جهان معمولی؛ در Creative رایگان.
 const VOYAGE_DESTS := {"earth": "green_valley", "moon": "space_colony", "fantasy": "fantasy_realm", "war": "war_front", "mars": "mars_colony"}

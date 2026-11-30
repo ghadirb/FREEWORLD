@@ -8,7 +8,7 @@ const FWConst = preload("res://scripts/core/const.gd")
 ## مرکز شهر (سلول‌های میدان مرکزی دور آن‌اند؛ سازه‌ها بیرون از میدان ساخته می‌شوند).
 const CENTER := 64
 
-const ORDER := ["green_valley", "builder_playground", "god_sandbox", "island_castaway", "medieval_fort", "merchant_city", "frozen_north", "desert_caravan", "space_colony", "fantasy_realm", "war_front", "mars_colony"]
+const ORDER := ["green_valley", "builder_playground", "god_sandbox", "island_castaway", "medieval_fort", "merchant_city", "frozen_north", "desert_caravan", "space_colony", "fantasy_realm", "war_front", "mars_colony", "modern_city"]
 
 const DEFS := {
 	"green_valley": {
@@ -99,6 +99,14 @@ const DEFS := {
 		"hour": 13.0, "weather": "clear", "time_speed": 1.0, "forest_growth": false, "npcs": 4,
 		"structures": ["landing_pad", "rocket", "habitat_dome", "mars_lab", "ice_drill", "solar_field", "well", "obelisk"],
 		"trees": 8, "animals": {},
+	},
+	# شهر امروزی روی زمین تخت و خشک (Seed با اسکن ۸۰۰ تا ۱۰۹۹ انتخاب شده): خیابان چراغ‌دار، برج‌های شیشه‌ای، ردیف مغازه، آپارتمان، ایستگاه اتوبوس و پارک.
+	"modern_city": {
+		"seed": 994, "premium": true, "creative": false,
+		"money": 3000, "items": {"wood": 50, "stone": 50, "brick": 25, "glass": 30, "clay": 10},
+		"hour": 9.0, "weather": "clear", "time_speed": 1.0, "forest_growth": false, "npcs": 6,
+		"structures": ["avenue", "cross_street", "glass_towers", "shop_row", "apartment_block", "bus_stop", "city_park", "obelisk"],
+		"trees": 10, "animals": {"rabbit": 4},
 	},
 }
 
@@ -315,6 +323,35 @@ static func rocket_columns(rx: int, rz: int, hw: int = 5, with_pad: bool = false
 	_col(out, rx, rz, 10, 1, "lamp")
 	_level_group(out, 0, rx, rz, hw, hw)
 	return out
+
+
+## برج شیشه‌ای: چهار ستون سنگی گوشه، قاب سنگی و شیشهٔ هر طبقه (۴ بلوک)، لابی همکف با در رو به +z و چراغ، سقف و چراغ بام.
+## طبقه‌های بالا فقط نما هستند (داخلشان مبلمان یا پله ندارد)؛ لابی قابل ورود است.
+static func _glass_tower(out: Array, cx: int, cz: int, hw: int, floors: int) -> void:
+	var h := floors * 4
+	for dx in range(-hw, hw + 1):
+		for dz in range(-hw, hw + 1):
+			var edge := maxi(absi(dx), absi(dz)) == hw
+			if not edge:
+				_col(out, cx + dx, cz + dz, h, 1, "roof")
+				continue
+			if absi(dx) == hw and absi(dz) == hw:
+				_col(out, cx + dx, cz + dz, 0, h, "stone")
+				_col(out, cx + dx, cz + dz, h, 1, "roof")
+				continue
+			var door := dx == 0 and dz == hw
+			for f in range(floors):
+				var y := f * 4
+				if door and f == 0:
+					_col(out, cx + dx, cz + dz, 0, 1, "door")
+					_col(out, cx + dx, cz + dz, 1, 1, "door")
+					_col(out, cx + dx, cz + dz, 2, 2, "stone")
+				else:
+					_col(out, cx + dx, cz + dz, y, 1, "stone")
+					_col(out, cx + dx, cz + dz, y + 1, 3, "glass")
+			_col(out, cx + dx, cz + dz, h, 1, "roof")
+	_col(out, cx, cz, 0, 1, "lamp")
+	_col(out, cx, cz, h + 1, 1, "lamp")
 
 
 ## ستون‌های یک سازه. rng برای سازه‌های ویرانه‌ای (شکستگی) از Seed جهان می‌آید تا قطعی بماند.
@@ -807,6 +844,64 @@ static func structure(kind: String, rng: RandomNumberGenerator) -> Array:
 			# سه زمین ساخت با حاشیهٔ سنگی ۷×۷ برای تمرین ساخت
 			for k in range(3):
 				_ring(out, CENTER - 42, CENTER + 12 + k * 10, 3, 0, 1, "stone")
+		"avenue":
+			# جادهٔ اصلی شهر: سه خط آسفالت شرقی-غربی جنوب میدان با ستون چراغ در دو سو
+			for x in range(CENTER - 40, CENTER + 41):
+				for dz in range(13, 16):
+					_col(out, x, CENTER + dz, 0, 1, "road")
+				if (x - (CENTER - 40)) % 8 == 0:
+					for zz in [CENTER + 12, CENTER + 16]:
+						_col(out, x, zz, 0, 3, "wood")
+						_col(out, x, zz, 3, 1, "lamp")
+		"cross_street":
+			# خیابان فرعی شمالی-جنوبی (شرق میدان) که از جادهٔ اصلی می‌گذرد
+			for z in range(CENTER - 40, CENTER + 41):
+				if z >= CENTER + 13 and z <= CENTER + 15:
+					continue
+				for dx in range(30, 33):
+					_col(out, CENTER + dx, z, 0, 1, "road")
+				if (z - (CENTER - 40)) % 8 == 4:
+					_col(out, CENTER + 29, z, 0, 3, "wood")
+					_col(out, CENTER + 29, z, 3, 1, "lamp")
+		"glass_towers":
+			# سه برج شیشه‌ای با ارتفاع‌های متفاوت (۳، ۴ و ۵ طبقه)، شمال غربی میدان
+			_glass_tower(out, CENTER - 36, CENTER - 26, 3, 3)
+			_glass_tower(out, CENTER - 24, CENTER - 30, 3, 5)
+			_glass_tower(out, CENTER - 14, CENTER - 24, 3, 4)
+		"shop_row":
+			# ردیف سه مغازه رو به جادهٔ اصلی (غرفه + انبار، تالار، غرفه)
+			var shops: Array = [["shop", "store"], ["hall", "shop"], ["shop", "bedroom"]]
+			for k in range(3):
+				_room_house(out, CENTER - 16 - k * 10, CENTER + 8, 4, 3, 3, "brick" if k != 1 else "stone", [-1], shops[k])
+		"apartment_block":
+			# مجتمع مسکونی دوطبقه با راه‌پله، شرق خیابان فرعی
+			_stair_house(out, CENTER + 48, CENTER - 20, 7, 4, "brick", 1, "hall", "bedroom")
+		"bus_stop":
+			# ایستگاه اتوبوس: چهار تیرک چوبی، سقف و نیمکت کنار جادهٔ اصلی
+			for c in [Vector2i(16, 8), Vector2i(20, 8), Vector2i(16, 10), Vector2i(20, 10)]:
+				_col(out, CENTER + c.x, CENTER + c.y, 0, 3, "wood")
+			for dx in range(16, 21):
+				for dz in range(8, 11):
+					_col(out, CENTER + dx, CENTER + dz, 3, 1, "roof")
+			_col(out, CENTER + 18, CENTER + 9, 0, 1, "wood")
+		"city_park":
+			# پارک شهری حصارکشی‌شده با دروازه رو به جادهٔ اصلی، فوارهٔ سنگی، نیمکت‌ها و چراغ
+			var pcx := CENTER + 18
+			var pcz := CENTER + 30
+			for dx in range(-9, 10):
+				for dz in range(-6, 7):
+					if absi(dx) == 9 or absi(dz) == 6:
+						if dz == -6 and absi(dx) <= 1:
+							continue
+						_col(out, pcx + dx, pcz + dz, 0, 1, "fence")
+			_ring(out, pcx, pcz, 1, 0, 1, "stone")
+			_col(out, pcx, pcz, 0, 2, "glass")
+			_col(out, pcx, pcz, 2, 1, "lamp")
+			for b in [Vector2i(-5, -3), Vector2i(5, -3), Vector2i(-5, 3), Vector2i(5, 3)]:
+				_col(out, pcx + b.x, pcz + b.y, 0, 1, "wood")
+			for l in [Vector2i(-8, -5), Vector2i(8, -5), Vector2i(-8, 5), Vector2i(8, 5)]:
+				_col(out, pcx + l.x, pcz + l.y, 0, 3, "wood")
+				_col(out, pcx + l.x, pcz + l.y, 3, 1, "lamp")
 
 	return out
 

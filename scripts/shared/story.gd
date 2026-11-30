@@ -18,6 +18,7 @@ const CASTS := {
 	"space_colony": [["سارا", "guide"], ["نیما", "smith"], ["آیدا", "elder"], ["کامران", "farmer"]],
 	"fantasy_realm": [["لیلا", "elder"], ["آرین", "guide"], ["دارا", "smith"], ["مینو", "farmer"], ["پریسا", "innkeeper"]],
 	"mars_colony": [["ماهان", "guide"], ["سیما", "smith"], ["نادر", "elder"], ["الهام", "farmer"]],
+	"modern_city": [["پارسا", "guide"], ["نگار", "baker"], ["ترانه", "innkeeper"], ["فرهاد", "elder"]],
 	"war_front": [["رستم", "guide"], ["تهمینه", "smith"], ["سهراب", "hunter"], ["فرخ", "elder"], ["زرین", "farmer"]],
 }
 
@@ -131,6 +132,12 @@ const ENTRIES := [
 ## دو متن book_<id> و book_<id>_d در Loc دارد. dx و dz فاصله از مرکز شهر (متر)؛ مکان نهایی را سرور روی خشکی می‌گذارد.
 ## giver = نقشی که دربارهٔ مرحله حرف می‌زند؛ r = شعاع رسیدن (متر)؛ reward = سکهٔ کوچک (در جهان خلاقانه صفر).
 const LEGENDS := {
+	"modern_city": [
+		{"dx": -60, "dz": 55, "reward": 25, "giver": "guide"},
+		{"dx": 70, "dz": -60, "reward": 40, "giver": "baker"},
+		{"dx": -70, "dz": -75, "reward": 55, "giver": "innkeeper"},
+		{"dx": 85, "dz": 75, "reward": 90, "giver": "elder", "bonus": ["gem", 1]},
+	],
 	"medieval_fort": [
 		{"dx": -60, "dz": -30, "reward": 25, "giver": "elder"},
 		{"dx": 40, "dz": -90, "reward": 35, "giver": "guide"},

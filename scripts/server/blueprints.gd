@@ -14,8 +14,9 @@ var next_id: int = 1
 
 
 ## داده باید دقیقاً خروجی copy_region باشد: ۵ عدد برای هر بلوک با فاصلهٔ نسبی ۰..۱۵. نامعتبر ← آرایهٔ خالی.
-static func clean_data(data: PackedInt32Array) -> PackedInt32Array:
-	if data.size() == 0 or data.size() % 5 != 0 or data.size() > FWConst.REGION_MAX_VOLUME * 5:
+static func clean_data(data: PackedInt32Array, tier: int = 1) -> PackedInt32Array:
+	var max_side: int = FWConst.region_side(tier)
+	if data.size() == 0 or data.size() % 5 != 0 or data.size() > FWConst.region_volume(tier) * 5:
 		return PackedInt32Array()
 	var seen: Dictionary = {}
 	var i := 0
@@ -26,7 +27,7 @@ static func clean_data(data: PackedInt32Array) -> PackedInt32Array:
 		var tid := data[i + 3]
 		var col := data[i + 4]
 		i += 5
-		if dx < 0 or dy < 0 or dz < 0 or dx >= FWConst.REGION_MAX_SIDE or dy >= FWConst.REGION_MAX_SIDE or dz >= FWConst.REGION_MAX_SIDE:
+		if dx < 0 or dy < 0 or dz < 0 or dx >= max_side or dy >= max_side or dz >= max_side:
 			return PackedInt32Array()
 		if tid < 0 or tid >= FWConst.BLOCK_ORDER.size() or not FWConst.meta_valid(col):
 			return PackedInt32Array()
@@ -81,11 +82,11 @@ func count_by(author: String) -> int:
 
 
 ## نتیجه: {"ok": bool, "id": int, "error": String}
-func save(author: String, raw_name: String, data: PackedInt32Array, shared: bool) -> Dictionary:
+func save(author: String, raw_name: String, data: PackedInt32Array, shared: bool, tier: int = 1) -> Dictionary:
 	var nm := clean_name(raw_name)
 	if nm == "":
 		return {"ok": false, "id": 0, "error": "bp_name"}
-	var d := clean_data(data)
+	var d := clean_data(data, tier)
 	if d.is_empty():
 		return {"ok": false, "id": 0, "error": "bp_bad"}
 	if items.size() >= TOTAL_MAX:
@@ -170,7 +171,7 @@ func load_dict(d) -> void:
 		if not (e is Dictionary) or not e.has("data"):
 			continue
 		var raw: PackedByteArray = Marshalls.base64_to_raw(str(e["data"]))
-		var data := clean_data(raw.to_int32_array())
+		var data := clean_data(raw.to_int32_array(), 2)   # بارگذاری هرگز طرح حرفه‌ای را نمی‌برد
 		var nm := clean_name(str(e.get("name", "")))
 		if data.is_empty() or nm == "" or items.size() >= TOTAL_MAX:
 			continue

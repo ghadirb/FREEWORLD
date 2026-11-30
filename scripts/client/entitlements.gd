@@ -143,3 +143,13 @@ const MORE_WORLDS := "more_worlds"
 ## ظرفیت جهان بیشتر: با خرید، یا تا درگاه پرداخت وصل نشده برای همه.
 static func more_worlds_open() -> bool:
 	return not PAYMENTS_ENABLED or flag_owned(MORE_WORLDS)
+
+
+# ---- ابزار ساخت حرفه‌ای (B2): جعبهٔ کپی/چسباندن/پر کردن ۳۲ به‌جای ۱۶ ----
+
+const PRO_BUILD := "pro_build"
+
+
+## مجاز بودن ابزار حرفه‌ای: با خرید، یا تا درگاه پرداخت وصل نشده برای همه. جعبهٔ ۱۶ همیشه رایگان می‌ماند.
+static func pro_build_open() -> bool:
+	return not PAYMENTS_ENABLED or flag_owned(PRO_BUILD)

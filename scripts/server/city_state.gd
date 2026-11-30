@@ -65,6 +65,7 @@ var weather: String = "clear"
 var disaster: Dictionary = {"kind": "", "t": 0.0}   # حادثهٔ جاری؛ موقت و ذخیره‌نشده
 var disaster_cooldown: float = 0.0
 var cap_scale: int = 1                        # مقیاس ظرفیت ساخت‌وساز این جهان (×۱ تا ×۸؛ ذخیره می‌شود)
+var region_tier: int = 1                      # ۱ = جعبهٔ ۱۶ (رایگان)، ۲ = ابزار ساخت حرفه‌ای ۳۲ (ذخیره می‌شود)
 var resource_speed: float = 1.0               # قانون جهان: ضریب سرعت بازتولید منابع (ذخیره می‌شود)
 var food_chain: bool = false                  # قانون جهان: شکارچی و شکار (ذخیره می‌شود)
 var hunt_kills: Array = []                   # شکارهای تازهٔ این گام؛ سرور تخلیه می‌کند
@@ -725,6 +726,10 @@ func set_world(actor: String, key: String, value: Variant) -> Dictionary:
 			if not FWConst.CAP_SCALES.has(int(value)):
 				return {"ok": false, "error": "bad_request"}
 			cap_scale = int(value)
+		"region_tier":
+			if not FWConst.REGION_TIERS.has(int(value)):
+				return {"ok": false, "error": "bad_request"}
+			region_tier = int(value)
 		"day_time":
 			# پرش مستقیم به روز (ظهر) یا شب (نیمه‌شب)؛ بدون تغییر شمارندهٔ روز.
 			match str(value):
@@ -773,7 +778,7 @@ func disaster_public() -> Dictionary:
 
 
 func world_public() -> Dictionary:
-	return {"time_speed": time_speed, "weather": weather, "creative": creative, "forest_growth": forest_growth, "resource_speed": resource_speed, "creature_mode": creature_mode, "food_chain": food_chain, "cap_scale": cap_scale, "rockets": rockets}
+	return {"time_speed": time_speed, "weather": weather, "creative": creative, "forest_growth": forest_growth, "resource_speed": resource_speed, "creature_mode": creature_mode, "food_chain": food_chain, "cap_scale": cap_scale, "region_tier": region_tier, "rockets": rockets}
 
 
 func set_role(actor: String, target: String, role: String) -> Dictionary:
@@ -1027,13 +1032,14 @@ func remove_block(player_name: String, x: int, y: int, z: int, record: bool = tr
 
 ## خانه‌های یک جعبه (دو گوشهٔ دلخواه). اگر از سقف ابعاد/حجم بزرگ‌تر باشد آرایهٔ خالی برمی‌گرداند.
 ## hollow: فقط پوستهٔ بیرونی (دیوار/کف/سقف).
-static func region_cells(a: Vector3i, b: Vector3i, hollow: bool = false) -> Array:
+static func region_cells(a: Vector3i, b: Vector3i, hollow: bool = false, tier: int = 1) -> Array:
 	var lo := Vector3i(mini(a.x, b.x), mini(a.y, b.y), mini(a.z, b.z))
 	var hi := Vector3i(maxi(a.x, b.x), maxi(a.y, b.y), maxi(a.z, b.z))
 	var size := hi - lo + Vector3i.ONE
-	if size.x > FWConst.REGION_MAX_SIDE or size.y > FWConst.REGION_MAX_SIDE or size.z > FWConst.REGION_MAX_SIDE:
+	var max_side: int = FWConst.region_side(tier)
+	if size.x > max_side or size.y > max_side or size.z > max_side:
 		return []
-	if size.x * size.y * size.z > FWConst.REGION_MAX_VOLUME:
+	if size.x * size.y * size.z > FWConst.region_volume(tier):
 		return []
 	var out: Array = []
 	for y in range(lo.y, hi.y + 1):
@@ -3154,6 +3160,7 @@ func to_dict() -> Dictionary:
 		"creature_mode": creature_mode,
 		"food_chain": food_chain,
 		"cap_scale": cap_scale,
+		"region_tier": region_tier,
 		"bread_price": bread_price,
 		"market": market,
 		"prices": prices,
@@ -3378,6 +3385,7 @@ static func from_dict(d: Dictionary):
 	var cmv := str(d.get("creature_mode", "calm"))
 	cs.creature_mode = cmv if FWConst.CREATURE_MODES.has(cmv) else "calm"
 	cs.cap_scale = int(d.get("cap_scale", 1)) if FWConst.CAP_SCALES.has(int(d.get("cap_scale", 1))) else 1
+	cs.region_tier = int(d.get("region_tier", 1)) if FWConst.REGION_TIERS.has(int(d.get("region_tier", 1))) else 1
 	cs.next_building_id = int(d["next_building_id"])
 	for name in d["accounts"]:
 		var a: Dictionary = d["accounts"][name]

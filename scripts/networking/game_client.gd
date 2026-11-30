@@ -66,6 +66,7 @@ var creature_mode: String = "calm"  # قانون جهان: رفتار موجود
 var forest_growth: bool = false  # قانون جهان: رشد جنگل (از سرور)
 var rockets: Array = []   # موشک‌های قابل پرتاب [[x, z]] از سرور
 var cap_scale: int = 1  # مقیاس ظرفیت ساخت‌وساز جهان (از سرور)
+var region_tier: int = 1  # ۱ = جعبهٔ ۱۶، ۲ = ابزار ساخت حرفه‌ای ۳۲ (از سرور)
 var local_server = null  # وقتی تک‌نفره/میزبان است، سرور همین پردازه
 var mirror = null  # نسخهٔ محلی CityState برای پیش‌نمایش و پیش‌بینی حرکت
 var my_name: String = ""
@@ -330,7 +331,7 @@ func copy_region(a: Vector3i, b: Vector3i) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	if mirror == null:
 		return out
-	var cells: Array = CityState.region_cells(a, b)
+	var cells: Array = CityState.region_cells(a, b, false, region_tier)
 	var lo := Vector3i(mini(a.x, b.x), mini(a.y, b.y), mini(a.z, b.z))
 	for v in cells:
 		if mirror.blocks.has(v):
@@ -957,6 +958,7 @@ func _apply_world(w: Dictionary) -> void:
 	creature_mode = str(w.get("creature_mode", creature_mode))
 	food_chain = bool(w.get("food_chain", food_chain))
 	cap_scale = int(w.get("cap_scale", cap_scale))
+	region_tier = int(w.get("region_tier", region_tier))
 	var rk: Variant = w.get("rockets", null)
 	if rk is Array:
 		rockets = rk

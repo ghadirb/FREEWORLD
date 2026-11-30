@@ -1847,7 +1847,7 @@ func on_build_region(pid: int, op: String, x1: int, y1: int, z1: int, x2: int, y
 		return
 	if not (op == "fill" or op == "walls" or op == "clear"):
 		return
-	var cells: Array = CityState.region_cells(Vector3i(x1, y1, z1), Vector3i(x2, y2, z2), op == "walls")
+	var cells: Array = CityState.region_cells(Vector3i(x1, y1, z1), Vector3i(x2, y2, z2), op == "walls", cs.region_tier)
 	if cells.is_empty():
 		_notice(pid, "region_too_big")
 		return
@@ -1879,7 +1879,7 @@ func on_paste(pid: int, ox: int, oy: int, oz: int, data: PackedInt32Array) -> vo
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
 		return
-	if data.size() == 0 or data.size() % 5 != 0 or data.size() > FWConst.REGION_MAX_VOLUME * 5:
+	if data.size() == 0 or data.size() % 5 != 0 or data.size() > FWConst.region_volume(cs.region_tier) * 5:
 		_notice(pid, "region_too_big")
 		return
 	var entries: Array = []
@@ -1892,7 +1892,8 @@ func on_paste(pid: int, ox: int, oy: int, oz: int, data: PackedInt32Array) -> vo
 		var tid := data[i + 3]
 		var col := data[i + 4]
 		i += 5
-		if absi(dx) > 2 * FWConst.REGION_MAX_SIDE or absi(dy) > 2 * FWConst.REGION_MAX_SIDE or absi(dz) > 2 * FWConst.REGION_MAX_SIDE:
+		var span: int = 2 * FWConst.region_side(cs.region_tier)
+		if absi(dx) > span or absi(dy) > span or absi(dz) > span:
 			continue
 		if tid < 0 or tid >= FWConst.BLOCK_ORDER.size() or not FWConst.meta_valid(col):
 			continue
@@ -1917,7 +1918,7 @@ func on_bp_save(pid: int, bp_name: String, data: PackedInt32Array, shared: bool)
 	if not _allow_action(p):
 		_notice(pid, "rate_limited")
 		return
-	var res: Dictionary = cs.blueprints.save(p["name"], bp_name, data, shared)
+	var res: Dictionary = cs.blueprints.save(p["name"], bp_name, data, shared, cs.region_tier)
 	if not bool(res["ok"]):
 		_notice(pid, str(res["error"]))
 		return

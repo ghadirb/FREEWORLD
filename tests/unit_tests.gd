@@ -112,6 +112,8 @@ func _init() -> void:
 	test_world_rules()
 	test_player_hunting()
 	test_capacity_scale()
+	test_pro_build()
+	test_modern_city()
 	test_voyage()
 	test_rocket_build()
 	test_space_war()
@@ -2915,6 +2917,100 @@ func test_capacity_scale() -> void:
 	check(cs5.count_owned("builder") > FWConst.MAX_BUILDINGS_PER_PLAYER and cs5.count_owned("builder") <= FWConst.MAX_BUILDINGS_PER_PLAYER * 2, "x2 allows more buildings but still enforces its own limit")
 
 
+func test_pro_build() -> void:
+	print("[pro build box]")
+	check(FWConst.PROTOCOL_VERSION >= 67, "protocol bumped for the pro build box")
+	check(FWConst.region_side(1) == 16 and FWConst.region_volume(1) == 512, "free tier keeps the 16 / 512 box")
+	check(FWConst.region_side(2) == 32 and FWConst.region_volume(2) == 4096, "pro tier is 32 / 4096")
+	check(FWConst.region_side(7) == 16 and FWConst.region_volume(0) == 512, "an unknown tier falls back to the free box")
+	var a := Vector3i(10, 5, 10)
+	check(CityState.region_cells(a, a + Vector3i(15, 0, 15)).size() == 256, "free tier fills 16x1x16")
+	check(CityState.region_cells(a, a + Vector3i(31, 0, 31)).is_empty(), "free tier refuses 32x1x32")
+	check(CityState.region_cells(a, a + Vector3i(31, 0, 31), false, 2).size() == 1024, "pro tier fills 32x1x32")
+	check(CityState.region_cells(a, a + Vector3i(32, 0, 0), false, 2).is_empty(), "pro tier still refuses 33 along one side")
+	check(CityState.region_cells(a, a + Vector3i(31, 31, 3), false, 2).size() == 4096 and CityState.region_cells(a, a + Vector3i(31, 31, 4), false, 2).is_empty(), "pro tier allows exactly 4096 cells and refuses more")
+	check(CityState.region_cells(a, a + Vector3i(7, 7, 7), true, 1).size() == 512 - 6 * 6 * 6 and CityState.region_cells(a, a + Vector3i(15, 15, 15), true, 1).is_empty(), "free hollow box is unchanged")
+	# --- ظرفیت و مجوزها ---
+	var cs = CityState.new(4301)
+	_login(cs, "mortal")
+	cs.provision_admin("maker", "secret-secret-1", FWConst.ROLE_CITY_ADMIN)
+	check(cs.region_tier == 1 and int(cs.world_public()["region_tier"]) == 1, "new worlds start on the free box")
+	check(cs.set_world("mortal", "region_tier", 2)["error"] == "forbidden", "players cannot change the box size")
+	check(cs.set_world("maker", "region_tier", 3)["error"] == "bad_request", "unknown tiers are refused")
+	var res: Dictionary = cs.set_world("maker", "region_tier", 2)
+	check(res["ok"] and int(res["world"]["region_tier"]) == 2 and cs.region_tier == 2, "an admin sets the pro box and it is broadcast")
+	var cs2 = CityState.from_dict(cs.to_dict())
+	check(cs2 != null and cs2.region_tier == 2, "the box size survives save and load")
+	var old: Dictionary = cs.to_dict()
+	old.erase("region_tier")
+	var cs3 = CityState.from_dict(old)
+	check(cs3 != null and cs3.region_tier == 1, "older saves load with the free box")
+	var bad: Dictionary = cs.to_dict()
+	bad["region_tier"] = 99
+	var cs4 = CityState.from_dict(bad)
+	check(cs4 != null and cs4.region_tier == 1, "a corrupt tier in a save falls back to the free box")
+	# --- طرح‌ها: ذخیره در جعبهٔ حرفه‌ای و بارگذاری بدون بریدن ---
+	var big := PackedInt32Array()
+	for x in range(0, 24):
+		for z in range(0, 24):
+			big.append_array(PackedInt32Array([x, 0, z, 0, 0]))
+	check(Blueprints.clean_data(big).is_empty(), "a 24x24 design is refused on the free box")
+	check(Blueprints.clean_data(big, 2).size() == big.size(), "a 24x24 design is accepted on the pro box")
+	var bp = Blueprints.new()
+	check(not bool(bp.save("maker", "Plaza", big, false, 1)["ok"]), "saving the big design fails at tier 1")
+	check(bool(bp.save("maker", "Plaza", big, false, 2)["ok"]), "saving the big design works at tier 2")
+	var bp2 = Blueprints.new()
+	bp2.load_dict(bp.to_dict())
+	check(bp2.items.size() == 1 and (bp2.items.values()[0]["data"] as PackedInt32Array).size() == big.size(), "a pro-size design is never cut when a world loads")
+	# --- محصول و مجوز ---
+	check(Purchases.has("pro_build") and str(Purchases.products()["pro_build"]["kind"]) == "flag", "the shop lists the pro build product")
+	check(Entitlements.pro_build_open(), "while payments are off the pro box is open for everyone")
+	var pb_ok := true
+	for lang in ["fa", "en"]:
+		Loc.lang = lang
+		for k in ["pro_build", "pro_build_d", "law_region_tier", "region_tier_1", "region_tier_2", "region_pro_locked", "region_tier_warn"]:
+			if Loc.t(k) == k:
+				pb_ok = false
+	Loc.lang = "fa"
+	check(pb_ok, "every pro box text has Persian and English")
+
+
+func test_modern_city() -> void:
+	print("[modern city]")
+	check(Scenarios.has("modern_city") and Scenarios.is_premium("modern_city") and Scenarios.ids().back() == "modern_city", "modern city is a premium ready-made world")
+	check(int(Scenarios.def("modern_city")["seed"]) == 994 and not Scenarios.is_premium("green_valley"), "modern city has its own seed and free worlds stay free")
+	check(Story.cast_for("modern_city").size() == 4 and Story.legend_entries("modern_city").size() == 4, "modern city has a cast and a four-step legend")
+	var mc_loc_ok := true
+	for lang in ["fa", "en"]:
+		Loc.lang = lang
+		for e in Story.legend_entries("modern_city"):
+			if Loc.t("book_" + str(e["id"])) == "book_" + str(e["id"]) or Loc.t("book_" + str(e["id"]) + "_d") == "book_" + str(e["id"]) + "_d" or Loc.t("book_" + str(e["id"]) + "_s") == "book_" + str(e["id"]) + "_s":
+				mc_loc_ok = false
+		if Loc.t("scen_modern_city") == "scen_modern_city" or Loc.t("scen_modern_city_desc") == "scen_modern_city_desc":
+			mc_loc_ok = false
+	Loc.lang = "fa"
+	check(mc_loc_ok, "modern city and its legend have Persian and English text")
+	var cs = CityState.new(994)
+	var built: int = ScenarioApply.apply(cs, "modern_city")
+	check(built > 2800, "modern city builds a large set of structures (%d blocks)" % built)
+	var centre := 0
+	for v in cs.blocks:
+		if absi(v.x - Scenarios.CENTER) < 12 and absi(v.z - Scenarios.CENTER) < 12:
+			centre += 1
+	check(centre == 0, "modern city leaves the central square free")
+	var g: int = ScenarioApply._ground_level(cs, Scenarios.CENTER, Scenarios.CENTER + 14)
+	check(cs.blocks.has(Vector3i(Scenarios.CENTER, g, Scenarios.CENTER + 14)) and str(cs.blocks[Vector3i(Scenarios.CENTER, g, Scenarios.CENTER + 14)][0]) == "road", "the main avenue is paved")
+	var gt: int = ScenarioApply._ground_level(cs, Scenarios.CENTER - 24, Scenarios.CENTER - 27)
+	check(cs.blocks.has(Vector3i(Scenarios.CENTER - 24, gt, Scenarios.CENTER - 27)) and str(cs.blocks[Vector3i(Scenarios.CENTER - 24, gt, Scenarios.CENTER - 27)][0]) == "door", "the tall glass tower has an enterable lobby door")
+	var glass := 0
+	for v in cs.blocks:
+		if str(cs.blocks[v][0]) == "glass":
+			glass += 1
+	check(glass > 200, "the glass towers are really made of glass (%d blocks)" % glass)
+	check(cs.scenario == "modern_city" and cs.scenario_applied and ScenarioApply.apply(cs, "modern_city") == -1, "the world is applied only once")
+	check(Scenarios.start_money("modern_city") == 3000 and int(Scenarios.start_items("modern_city").get("glass", 0)) == 30, "modern city starts with money and glass")
+
+
 func test_character_not_blocked_by_villagers() -> void:
 	print("-- characters can be created even when the world is full of villagers")
 	var CharAI = load("res://scripts/server/char_ai.gd")
@@ -4440,7 +4536,7 @@ func test_villages() -> void:
 
 func test_scenarios() -> void:
 	print("[scenarios]")
-	check(Scenarios.ids().size() == 12, "twelve ready-made worlds")
+	check(Scenarios.ids().size() == 13, "thirteen ready-made worlds")
 	var free := 0
 	var premium := 0
 	for id in Scenarios.ids():
