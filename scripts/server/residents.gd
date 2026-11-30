@@ -68,7 +68,8 @@ static func seed_villagers(cs) -> int:
 			npc["home_v"] = "h%d,%d,%d" % [int(v["x"]), int(v["z"]), i] if not h.has("id") else str(h["id"])
 			npc["vx"] = float(v["x"])
 			npc["vz"] = float(v["z"])
-			npc["job"] = FWConst.RESIDENT_JOBS[jobs_i % FWConst.RESIDENT_JOBS.size()]
+			# روستاهای آماده فقط شش شغل پایه را می‌چرخانند؛ پنیرساز فقط با وجود کارگاه پنیر انتخاب می‌شود.
+			npc["job"] = FWConst.RESIDENT_JOBS[jobs_i % 6]
 			jobs_i += 1
 			cs.npcs.append(npc)
 			added += 1
@@ -94,6 +95,13 @@ static func work_daily(cs, npc: Dictionary, day: int) -> void:
 			if units >= 1.0:
 				m["wheat"] = float(m["wheat"]) - units * 2.0
 				m["flour"] = minf(FWConst.MARKET_MAX_STOCK, float(m["flour"]) + units)
+		"dairyman":
+			# پنیرساز: شیر بازار را پنیر می‌کند؛ بدون شیر (گاوداری) کاری ندارد.
+			var mk := minf(FWConst.RESIDENT_DAIRY_MILK, float(m["milk"]))
+			var cu: float = floorf(mk / 2.0)
+			if cu >= 1.0:
+				m["milk"] = float(m["milk"]) - cu * 2.0
+				m["cheese"] = minf(FWConst.MARKET_MAX_STOCK, float(m["cheese"]) + cu)
 		"baker":
 			var f := minf(FWConst.RESIDENT_BAKER_FLOUR, float(m["flour"]))
 			if f >= 2.0:
@@ -155,6 +163,7 @@ static func _pick_job(cs) -> String:
 	var has_farm := false
 	var has_bakery := false
 	var has_mill := false
+	var has_dairy := false
 	var has_game := false
 	for gid in cs.god:
 		if FWConst.HUNT_GAME.has(str(cs.god[gid]["kind"])):
@@ -165,6 +174,7 @@ static func _pick_job(cs) -> String:
 			"farm": has_farm = true
 			"bakery": has_bakery = true
 			"mill": has_mill = true
+			"dairy": has_dairy = true
 	var best: String = FWConst.RESIDENT_JOBS[0]
 	var best_c := 1 << 30
 	for j in FWConst.RESIDENT_JOBS:
@@ -172,6 +182,8 @@ static func _pick_job(cs) -> String:
 		if j == "farmer" and not has_farm:
 			c += 1000
 		if j == "baker" and not has_bakery:
+			c += 1000
+		if j == "dairyman" and not has_dairy:
 			c += 1000
 		if j == "miller" and not has_mill:
 			c += 1000

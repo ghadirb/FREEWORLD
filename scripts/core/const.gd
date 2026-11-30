@@ -181,7 +181,7 @@ const FAMILY_CHILD_MAX := 2
 const FAMILY_GROW_DAYS := 8       # روز تا بالغ شدن
 const NPC_MAX := 24             # سقف کل NPCها (برای گوشی‌های ضعیف)؛ شامل انسان‌هایی که مدیر می‌گذارد
 # ساکنان خانه‌ها (روستاهای آماده + مهاجران خانه‌های بازیکن)
-const RESIDENT_JOBS := ["farmer", "baker", "miner", "seller", "hunter", "miller"]
+const RESIDENT_JOBS := ["farmer", "baker", "miner", "seller", "hunter", "miller", "dairyman"]
 const HUNTER_RANGE := 60.0            # شکارچی روستا تا این فاصله از خانه‌اش دنبال شکار می‌رود
 const RESIDENT_HUNTER_MEAT := 3.0     # گوشتی که شکارچی از هر شکار به بازار می‌آورد
 const VILLAGER_MAX := 32              # سقف ساکنان روستاهای آماده (جدا از NPC_MAX)
@@ -190,6 +190,7 @@ const MIGRANT_MAX_PER_DAY := 1
 const NPC_SYNC_RADIUS := 120.0        # هر بازیکن فقط NPCهای این شعاع را می‌گیرد (بستهٔ شبکه کوچک می‌ماند)
 const RESIDENT_WHEAT_PER_DAY := 4.0   # کشاورز هر روز به بازار می‌دهد
 const RESIDENT_MILLER_WHEAT := 4.0    # آسیابان هر روز این‌قدر گندم بازار را آرد می‌کند (۲ گندم = ۱ آرد، مثل آسیاب)
+const RESIDENT_DAIRY_MILK := 4.0      # پنیرساز روستا هر روز این‌قدر شیر بازار را پنیر می‌کند (۲ شیر = ۱ پنیر)
 const RESIDENT_BAKER_FLOUR := 2.0     # نانوا هر روز این‌قدر آرد را به نان تبدیل می‌کند
 const RESIDENT_EAT_PER_DAY := 1.0     # هر ساکن هر روز یک واحد غذا از بازار مصرف می‌کند
 const RESIDENT_SELLER_DISCOUNT := 0.9 # فروشنده کالا را ۱۰٪ ارزان‌تر می‌فروشد

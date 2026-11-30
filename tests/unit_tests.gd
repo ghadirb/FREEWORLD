@@ -7307,6 +7307,17 @@ func test_village_miller() -> void:
 	# هنگام انتخاب شغل مهاجر: بدون آسیاب، آسیابان انتخاب نمی‌شود؛ با آسیاب (و نبود آسیابان) انتخاب می‌شود.
 	var cs3 = CityState.new(5355)
 	check(Residents._pick_job(cs3) != "miller", "no mill building: a new resident is not made a miller")
+	check(Residents._pick_job(cs3) != "dairyman", "no dairy building: a new resident is not made a cheesemaker")
+	cs3.market["milk"] = 6.0
+	cs3.market["cheese"] = 0.0
+	var dm := {"job": "dairyman", "x": 0.0, "z": 0.0}
+	Residents.work_daily(cs3, dm, 1)
+	check(is_equal_approx(float(cs3.market["cheese"]), 2.0) and float(cs3.market["milk"]) <= 2.0, "a cheesemaker turns 4 milk into 2 cheese")
+	var cs4 = CityState.new(5356)
+	cs4.market["milk"] = 0.0
+	cs4.market["cheese"] = 0.0
+	Residents.work_daily(cs4, {"job": "dairyman", "x": 0.0, "z": 0.0}, 1)
+	check(float(cs4.market["cheese"]) == 0.0, "a cheesemaker without milk makes no cheese")
 
 
 func test_village_hunter() -> void:
