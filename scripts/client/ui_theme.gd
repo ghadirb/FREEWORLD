@@ -46,6 +46,21 @@ static func make() -> Theme:
 	th.set_stylebox("panel", "PanelContainer", box(BG, 18, Color(1, 1, 1, 0.1), 2))
 	th.set_stylebox("normal", "LineEdit", box(Color(0.02, 0.04, 0.07, 0.9), 10, Color(1, 1, 1, 0.2), 2))
 	th.set_stylebox("focus", "LineEdit", box(Color(0.02, 0.04, 0.07, 0.95), 10, ACCENT, 2))
+	# نوار اسکرول پهن و قابل لمس (پیش‌فرض گودو برای انگشت خیلی باریک است)
+	for bar in ["VScrollBar", "HScrollBar"]:
+		var trough := box(Color(1, 1, 1, 0.08), 10)
+		var grab := box(Color(1, 1, 1, 0.45), 10)
+		var grab_hi := box(Color(1, 1, 1, 0.65), 10)
+		var grab_pr := box(ACCENT, 10)
+		for sb in [trough, grab, grab_hi, grab_pr]:
+			sb.content_margin_left = 14
+			sb.content_margin_right = 14
+			sb.content_margin_top = 14
+			sb.content_margin_bottom = 14
+		th.set_stylebox("scroll", bar, trough)
+		th.set_stylebox("grabber", bar, grab)
+		th.set_stylebox("grabber_highlight", bar, grab_hi)
+		th.set_stylebox("grabber_pressed", bar, grab_pr)
 	th.set_color("font_color", "Label", Color.WHITE)
 	th.set_constant("outline_size", "Label", 0)
 	return th

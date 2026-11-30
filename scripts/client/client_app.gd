@@ -16,6 +16,7 @@ const LanDiscovery = preload("res://scripts/networking/lan_discovery.gd")
 const WorldSlots = preload("res://scripts/client/world_slots.gd")
 const Scenarios = preload("res://scripts/shared/scenarios.gd")
 const Voyage = preload("res://scripts/server/voyage.gd")
+const TouchScroll = preload("res://scripts/client/touch_scroll.gd")
 
 var net: Node
 var client: Node
@@ -46,6 +47,10 @@ func _ready() -> void:
 		net.set_script(NetScript)
 		net.name = "Net"
 		get_tree().root.add_child(net)
+	var ts := Node.new()
+	ts.set_script(TouchScroll)
+	ts.name = "TouchScroll"
+	add_child(ts)
 	_show_menu()
 	if _args.has("gallery") and menu != null:
 		menu._open_gallery()   # فقط برای عکس آزمایشی گالری

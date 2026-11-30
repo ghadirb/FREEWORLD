@@ -79,6 +79,7 @@ var _block_btns: Dictionary = {}
 var _color_row: HBoxContainer
 var _color_btns: Array = []
 var _inv_panel: PanelContainer
+var _craft_title: Label   # برای پرش مستقیم به بخش ساخت (مثلاً وقتی سلاح کافی نیست)
 var _inv_rows: Dictionary = {}
 var _god_panel: PanelContainer
 # سازندهٔ شخصیت (پروتکل ۵۵)
@@ -841,7 +842,8 @@ func _build_inventory_panel() -> void:
 				c.add_theme_font_size_override("font_size", 18)
 			r.add_child(c)
 		_inv_rows[item] = {"count": cnt, "price": pr}
-	v.add_child(_label(Loc.t("craft_title"), 22, Color("9ad0ff")))
+	_craft_title = _label(Loc.t("craft_title"), 22, Color("9ad0ff"))
+	v.add_child(_craft_title)
 	var crow := HFlowContainer.new()
 	crow.add_theme_constant_override("h_separation", 8)
 	crow.add_theme_constant_override("v_separation", 8)
@@ -892,6 +894,17 @@ func _build_inventory_panel() -> void:
 	var close := UiTheme.button(Loc.t("back"), Vector2(0, 56))
 	close.pressed.connect(func(): _inv_panel.visible = false)
 	v.add_child(close)
+
+
+## پنل کوله را باز می‌کند و مستقیم به بخش «ساخت مواد» (سلاح و زره) می‌رود.
+func _focus_craft() -> void:
+	_inv_panel.visible = true
+	_refresh_offer_players()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for d in _drawers:
+		if d["panel"] == _inv_panel and is_instance_valid(d["scroll"]) and is_instance_valid(_craft_title):
+			(d["scroll"] as ScrollContainer).ensure_control_visible(_craft_title)
 
 
 func _refresh_inventory() -> void:
@@ -3537,6 +3550,10 @@ func _on_notice(code: String, args: Dictionary) -> void:
 			toast(Loc.fmt("msg_role_set", [args["target"], Loc.role_name(str(args["role"]))]))
 		"your_building_removed":
 			toast(Loc.fmt("msg_your_building_removed", [args["by"]]), Color("ff9a8a"))
+		"hunt_weapon":
+			Sfx.play(self, "error")
+			toast(Loc.err(code), Color("ff9a8a"))
+			_focus_craft()
 		_:
 			Sfx.play(self, "error")
 			toast(Loc.err(code), Color("ff9a8a"))

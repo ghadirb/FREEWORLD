@@ -31,6 +31,11 @@ jobs:
         run: |
           set -o pipefail
           godot --headless --path . --script res://tests/unit_tests.gd 2>&1 | tee unit.log
+      - name: Touch scroll test
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/touch_scroll_test.gd 2>&1 | tee touch.log
+          grep -q "RESULT: ALL PASSED" touch.log
       - name: Multiplayer integration tests
         run: |
           set -o pipefail
