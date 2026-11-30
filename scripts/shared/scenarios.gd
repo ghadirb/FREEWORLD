@@ -49,8 +49,8 @@ const DEFS := {
 	"merchant_city": {
 		"seed": 43, "premium": true, "creative": false,
 		"money": 5000, "items": {"wood": 60, "stone": 60, "brick": 30, "glass": 12, "clay": 20},
-		"hour": 8.0, "weather": "clear", "time_speed": 1.0, "forest_growth": false, "npcs": 6,
-		"structures": ["market_street", "lamp_street", "fountain_plaza", "warehouse", "manor", "inn", "townhouses", "guild_hall", "estate_stone@-40,0", "well", "stable"],
+		"hour": 8.0, "weather": "clear", "time_speed": 1.0, "forest_growth": false, "npcs": 10,
+		"structures": ["market_street", "lamp_street", "fountain_plaza", "warehouse", "manor", "inn", "townhouses", "guild_hall", "estate_stone@-40,0", "well", "stable", "bazaar"],
 		"trees": 6, "animals": {"sheep": 6},
 	},
 	# اقلیم‌های تازه: فقط ظاهر زمین و منابع عوض می‌شود (برف و کاج / شن و نخل)؛ بقیهٔ قوانین همان است.
@@ -917,6 +917,8 @@ static func columns(id: String) -> Array:
 	for kind in d["structures"]:
 		if str(kind) == "downtown":
 			out.append_array(downtown(out, rng))
+		elif str(kind) == "bazaar":
+			out.append_array(bazaar(out, rng))
 		else:
 			out.append_array(structure(str(kind), rng))
 	return out
@@ -970,4 +972,70 @@ static func downtown(existing: Array, rng: RandomNumberGenerator) -> Array:
 					_room_house(out, x, z, 4, 3, 3, "brick" if (i + j) % 2 == 0 else "stone", [-1], [["shop", "store"], ["hall", "shop"], ["shop", "bedroom"]][(i + j) % 3])
 				_:
 					_house(out, x, z, 4, 3, 6 + (i + j) % 4 * 2, "brick" if (i * j) % 2 == 0 else "stone")
+	return out
+
+
+## بازارچهٔ شلوغ (شهر بازرگانان): کوچه‌های سه‌بلوکی با چراغ، و در هر قطعه تا چهار ساختمان قطعی از Seed؛
+## مغازه‌های قابل ورود، انبار چوبی بلند، خانهٔ شهری سنگی/آجری و دکهٔ سقف‌دار. هر قطعه‌ای که روی سازه‌های قبلی بیفتد
+## (به‌جز جاده و چراغ) رد می‌شود و میدان مرکزی خالی می‌ماند.
+static func bazaar(existing: Array, rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	var occupied: Dictionary = {}
+	for c in existing:
+		if str(c[4]) == "road" or str(c[4]) == "lamp":
+			continue
+		occupied[Vector2i(int(c[0]), int(c[1]))] = true
+	var lines: Array = [-42, -14, 14, 42]
+	for ln in lines:
+		for t in range(-55, 56):
+			for w in range(-1, 2):
+				if not occupied.has(Vector2i(CENTER + ln + w, CENTER + t)):
+					_col(out, CENTER + ln + w, CENTER + t, 0, 1, "road")
+				if not occupied.has(Vector2i(CENTER + t, CENTER + ln + w)):
+					_col(out, CENTER + t, CENTER + ln + w, 0, 1, "road")
+			if (t + 55) % 6 == 0 and absi(t) > 14:
+				for off in [-2, 2]:
+					if not occupied.has(Vector2i(CENTER + ln + off, CENTER + t)):
+						_col(out, CENTER + ln + off, CENTER + t, 0, 3, "wood")
+						_col(out, CENTER + ln + off, CENTER + t, 3, 1, "lamp")
+	var centres: Array = [-35, -22, -6, 6, 22, 34]
+	var n := 0
+	for i in range(centres.size()):
+		for j in range(centres.size()):
+			var ax: int = int(centres[i])
+			var az: int = int(centres[j])
+			if absi(ax) < 14 and absi(az) < 14:
+				continue   # میدان مرکزی خالی می‌ماند
+			n += 1
+			var kind: int = (i * 3 + j * 5 + rng.randi_range(0, 2)) % 5
+			var hw := 3 if kind != 1 else 4
+			var hd := 3
+			var blocked := false
+			for dx in range(-hw - 2, hw + 3):
+				for dz in range(-hd - 2, hd + 3):
+					if occupied.has(Vector2i(CENTER + ax + dx, CENTER + az + dz)):
+						blocked = true
+			if blocked:
+				continue
+			var x: int = CENTER + ax
+			var z: int = CENTER + az
+			match kind:
+				0:
+					_room_house(out, x, z, 4, 3, 3, "brick" if (i + j) % 2 == 0 else "stone", [-1], [["shop", "store"], ["hall", "shop"], ["shop", "bedroom"]][(i + j) % 3])
+				1:
+					_house(out, x, z, 4, 3, 5, "wood")   # انبار بلند
+					_furnish_house(out, x, z, 4, 3)
+				2:
+					_house(out, x, z, 3, 3, 4 + (i + j) % 3, "stone")
+				3:
+					_room_house(out, x, z, 4, 3, 3, "stone", [1], [["store", "shop"], ["kitchen", "shop"], ["shop", "hall"]][(i * j) % 3])
+				_:
+					# دکهٔ سقف‌دار دو ردیفه
+					for sx in [-2, 2]:
+						for sz in [-1, 1]:
+							_col(out, x + sx, z + sz, 0, 2, "wood")
+					for dx in range(-3, 4):
+						for dz in range(-2, 3):
+							_col(out, x + dx, z + dz, 2, 1, "roof")
+					_col(out, x, z, 0, 1, "lamp")
 	return out

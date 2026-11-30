@@ -115,6 +115,7 @@ func _init() -> void:
 	test_capacity_scale()
 	test_pro_build()
 	test_modern_city()
+	test_merchant_bazaar()
 	test_voyage()
 	test_rocket_build()
 	test_space_war()
@@ -3434,6 +3435,26 @@ func test_rocket() -> void:
 				ok2 = false
 	Loc.lang = "fa"
 	check(ok2, "rocket texts exist in Persian and English")
+
+
+func test_merchant_bazaar() -> void:
+	print("[merchant bazaar]")
+	var cs = CityState.new(int(Scenarios.def("merchant_city")["seed"]))
+	var built: int = ScenarioApply.apply(cs, "merchant_city")
+	check(built > 5000 and built < FWConst.MAX_BLOCKS_TOTAL / 2, "merchant city is a busy bazaar (%d blocks) and leaves room to build" % built)
+	var doors := 0
+	for v in cs.blocks:
+		if str(cs.blocks[v][0]) == "door":
+			doors += 1
+	check(doors >= 20, "the bazaar has many enterable buildings (%d door blocks)" % doors)
+	var centre := 0
+	for v in cs.blocks:
+		if absi(v.x - Scenarios.CENTER) < 12 and absi(v.z - Scenarios.CENTER) < 12 and ["road", "lamp", "brick", "stone", "door", "glass"].has(str(cs.blocks[v][0])):
+			centre += 1
+	check(centre == 0, "the bazaar leaves the central square free of streets and buildings (old market stalls stay)")
+	var cs2 = CityState.new(int(Scenarios.def("merchant_city")["seed"]))
+	ScenarioApply.apply(cs2, "merchant_city")
+	check(cs2.blocks.size() == cs.blocks.size(), "the bazaar is deterministic from the seed")
 
 
 func test_voyage() -> void:
