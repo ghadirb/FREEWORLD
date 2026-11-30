@@ -1755,7 +1755,7 @@ func civ_action(actor: String, op: String, a: int, b: int, x: float, z: float) -
 			return res
 		"war", "peace", "ally":
 			var r: int = Civ.WAR if op == "war" else (Civ.ALLY if op == "ally" else Civ.PEACE)
-			var err: String = civ.set_relation(a, b, r, day_count)
+			var err: String = civ.set_relation(a, b, r, day_count, land)
 			if err != "":
 				return {"ok": false, "error": err}
 			_log(actor, "civ_" + op, {"a": a, "b": b})

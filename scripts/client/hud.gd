@@ -1490,6 +1490,9 @@ func _refresh_civ() -> void:
 	var rel_of := {}
 	for r in client.civ.get("rel", []):
 		rel_of["%d,%d" % [int(r[0]), int(r[1])]] = int(r[2])
+	var nb_of := {}
+	for pr in client.civ.get("nb", []):
+		nb_of["%d,%d" % [mini(int(pr[0]), int(pr[1])), maxi(int(pr[0]), int(pr[1]))]] = true
 	for k in ks:
 		var row := HBoxContainer.new()
 		var tag := ""
@@ -1519,7 +1522,8 @@ func _refresh_civ() -> void:
 			var a: int = int(ks[i][0])
 			var b: int = int(ks[j][0])
 			var cur: int = int(rel_of.get("%d,%d" % [mini(a, b), maxi(a, b)], 0))
-			var head := _label("%s ↔ %s" % [_civ_name(int(ks[i][1])), _civ_name(int(ks[j][1]))], 20, Color("d6e4ff"))
+			var near: bool = nb_of.has("%d,%d" % [mini(a, b), maxi(a, b)])
+			var head := _label("%s ↔ %s   %s" % [_civ_name(int(ks[i][1])), _civ_name(int(ks[j][1])), Loc.t("civ_neighbors" if near else "civ_apart")], 20, Color("d6e4ff") if near else Color("9aa6b8"))
 			_civ_list.add_child(head)
 			var brow := HBoxContainer.new()
 			brow.add_theme_constant_override("separation", 6)
@@ -1527,7 +1531,7 @@ func _refresh_civ() -> void:
 				var bt := UiTheme.button(Loc.t(str(def[1])), Vector2(0, 52))
 				bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				bt.add_theme_font_size_override("font_size", 20)
-				bt.disabled = (cur == int(def[2]))
+				bt.disabled = (cur == int(def[2])) or (op_is_war(def) and not near and cur != 1)
 				var op: String = str(def[0])
 				bt.pressed.connect(func(): client.civ_op(op, a, b, 0.0, 0.0))
 				brow.add_child(bt)
@@ -1548,6 +1552,10 @@ func _refresh_civ() -> void:
 			el.custom_minimum_size = Vector2(380, 0)
 			_civ_list.add_child(el)
 
+
+
+func op_is_war(def: Array) -> bool:
+	return str(def[0]) == "war"
 
 
 func _select_god(k: String) -> void:

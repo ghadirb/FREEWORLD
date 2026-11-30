@@ -122,6 +122,7 @@ func _init() -> void:
 	test_character_not_blocked_by_villagers()
 	test_civilization()
 	test_civ_army()
+	test_civ_borders_war()
 	test_civ_cells()
 	test_wild()
 	test_weapons()
@@ -3439,6 +3440,39 @@ func test_voyage() -> void:
 	check(carried == total_before, "everything left over arrives exactly once")
 
 
+func test_civ_borders_war() -> void:
+	print("[civilization: war only between neighbours]")
+	var Civ = load("res://scripts/server/civ.gd")
+	var all_land := func(_x: float, _z: float) -> bool: return true
+	check(FWConst.PROTOCOL_VERSION >= 69, "protocol bumped for border wars")
+	var c = Civ.new()
+	var a: int = int(c.found(100.0, 100.0, all_land, 0)["id"])
+	var far: int = int(c.found(300.0, 100.0, all_land, 0)["id"])
+	var near: int = int(c.found(100.0, 190.0, all_land, 0)["id"])
+	c.items[near]["s"] = [[100.0, 150.0]]   # مرزها به هم رسیده‌اند (۵۰ متر)
+	check(c.are_neighbors(a, near, all_land), "touching territories are neighbours")
+	check(not c.are_neighbors(a, far, all_land), "distant kingdoms are not neighbours")
+	check(c.set_relation(a, far, Civ.WAR, 0, all_land) == "civ_not_neighbors", "war cannot be declared on a distant kingdom")
+	check(c.relation(a, far) == Civ.PEACE, "a refused war leaves the peace untouched")
+	check(c.set_relation(a, near, Civ.WAR, 0, all_land) == "", "war can be declared on a neighbour")
+	check(c.set_relation(a, far, Civ.ALLY, 0, all_land) == "", "an alliance does not need a shared border")
+	var pub: Dictionary = c.public(all_land)
+	var seen := false
+	for pr in pub["nb"]:
+		if (int(pr[0]) == a and int(pr[1]) == near) or (int(pr[0]) == near and int(pr[1]) == a):
+			seen = true
+	check(seen and pub["nb"].size() == 1, "public data lists the neighbouring pairs")
+	# جنگی که از قبل اعلام شده ولی مرزها از هم دورند، تلفات نمی‌دهد
+	var d = Civ.new()
+	var da: int = int(d.found(100.0, 100.0, all_land, 0)["id"])
+	var db: int = int(d.found(300.0, 100.0, all_land, 0)["id"])
+	d.set_relation(da, db, Civ.WAR, 0)   # بدون نقشه: راه آزمون
+	d.items[da]["pop"] = 50
+	d.items[db]["pop"] = 50
+	d._wars(0)
+	check(int(d.items[da]["pop"]) == 50 and int(d.items[db]["pop"]) == 50, "no fighting between kingdoms whose borders do not touch")
+
+
 func test_civ_army() -> void:
 	print("[civilization: armies]")
 	var Civ = load("res://scripts/server/civ.gd")
@@ -3463,6 +3497,7 @@ func test_civ_army() -> void:
 	var d = Civ.new()
 	var da: int = int(d.found(100.0, 100.0, all_land, 0)["id"])
 	var db: int = int(d.found(220.0, 100.0, all_land, 0)["id"])
+	d.items[db]["s"] = [[150.0, 100.0]]   # هم‌مرز (جنگ فقط بین هم‌مرزهاست)
 	d.set_relation(da, db, Civ.WAR, 0)
 	d.items[da]["pop"] = 50
 	d.items[da]["army"] = 20
@@ -3488,6 +3523,7 @@ func test_civ_army() -> void:
 	var f = Civ.new()
 	var fa: int = int(f.found(100.0, 100.0, all_land, 0)["id"])
 	var fb: int = int(f.found(220.0, 100.0, all_land, 0)["id"])
+	f.items[fb]["s"] = [[150.0, 100.0]]   # هم‌مرز
 	f.set_relation(fa, fb, Civ.WAR, 0)
 	f.items[fb]["pop"] = 2
 	f.items[fb]["army"] = 5

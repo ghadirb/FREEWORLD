@@ -18,6 +18,7 @@ const SETTLE_RADIUS := 22.0         # شعاع مرز هر سکونتگاه (م�
 const MIN_CAPITAL_GAP := 80.0       # کمترین فاصلهٔ پایتخت تازه تا سکونتگاه‌های دیگر
 const SETTLE_SELF_GAP := 15.0
 const SETTLE_OTHER_GAP := 40.0
+const NEIGHBOR_CELLS := 2           # دو کشور وقتی هم‌مرزند که سلول‌های قلمروشان حداکثر این‌قدر فاصله داشته باشد
 const WAR_RANGE := 120.0            # جنگ فقط وقتی جریان دارد که مرزها این‌قدر به هم نزدیک باشند
 const WAR_LOSS := 0.05              # بخشی از جمعیت دشمن که هر گام کشته می‌شود
 const COLLAPSE_POP := 3
@@ -34,6 +35,7 @@ const GROWTH := 0.08
 const STARVE_LOSS := 0.10
 const LOG_MAX := 20
 const PICK_RANGE := SETTLE_RADIUS + 6.0   # فاصلهٔ انتخاب کشور با لمس زمین
+var _land_cb: Callable = Callable()   # آخرین نقشهٔ خشکی گام شبیه‌سازی (برای تشخیص هم‌مرزی)
 const CELL := 6.0                   # اندازهٔ هر سلول مرزی (متر)
 const MAX_BORDER_CELLS := 1200      # سقف خانه‌های مرزی در هر کشور در پیام شبکه
 
@@ -207,6 +209,30 @@ func share_border(a: int, b: int, land: Callable) -> bool:
 	return false
 
 
+## هم‌مرزی واقعی: سلول‌های قلمرو دو کشور به هم چسبیده یا حداکثر NEIGHBOR_CELLS سلول فاصله دارند.
+## بدون نقشهٔ خشکی (آزمون‌ها) فقط فاصلهٔ سکونتگاه‌ها سنجیده می‌شود.
+func are_neighbors(a: int, b: int, land: Callable = Callable()) -> bool:
+	if a == b or not items.has(a) or not items.has(b):
+		return false
+	var lc: Callable = land if land.is_valid() else _land_cb
+	if not lc.is_valid():
+		return min_distance(a, b) <= 2.0 * SETTLE_RADIUS + float(NEIGHBOR_CELLS) * CELL
+	var t: Dictionary = territory(lc)
+	for key in t:
+		if int(t[key]) != a:
+			continue
+		for dx in range(-NEIGHBOR_CELLS, NEIGHBOR_CELLS + 1):
+			for dz in range(-NEIGHBOR_CELLS, NEIGHBOR_CELLS + 1):
+				if int(t.get(key + Vector2i(dx, dz), 0)) == b:
+					return true
+	return false
+
+
+## جنگ فقط بین کشورهای هم‌مرز جریان دارد (پروتکل ۶۹).
+func can_fight(a: int, b: int) -> bool:
+	return are_neighbors(a, b)
+
+
 ## کشوری که مرزش روی نقطهٔ لمس‌شده است: اگر land بدهید اول مالک سلول؛ وگرنه (یا بیرون از قلمرو) نزدیک‌ترین سکونتگاه.
 func kingdom_at(x: float, z: float, land: Callable = Callable()) -> int:
 	if land.is_valid():
@@ -224,7 +250,7 @@ func kingdom_at(x: float, z: float, land: Callable = Callable()) -> int:
 	return best
 
 
-func set_relation(a: int, b: int, r: int, day: int) -> String:
+func set_relation(a: int, b: int, r: int, day: int, land: Callable = Callable()) -> String:
 	if a == b or not items.has(a) or not items.has(b):
 		return "civ_no_target"
 	if r != PEACE and r != WAR and r != ALLY:
@@ -239,6 +265,8 @@ func set_relation(a: int, b: int, r: int, day: int) -> String:
 		rel.erase(pair_key(a, b))
 		_note(day, "peace", a, b)
 		return ""
+	if r == WAR and land.is_valid() and not are_neighbors(a, b, land):
+		return "civ_not_neighbors"   # فقط هم‌مرزها می‌توانند به هم اعلان جنگ بدهند
 	rel[pair_key(a, b)] = r
 	if r == WAR:
 		_note(day, "war", a, b)
@@ -311,6 +339,7 @@ func step(delta: float, time_speed: float, land: Callable, farms: Callable, day:
 
 
 func step_once(land: Callable, farms: Callable, day: int) -> void:
+	_land_cb = land
 	var ids: Array = items.keys()
 	ids.sort()
 	for id in ids:
@@ -411,7 +440,7 @@ func _wars(_day: int) -> void:
 		var parts: PackedStringArray = str(key).split(",")
 		var a := int(parts[0])
 		var b := int(parts[1])
-		if not items.has(a) or not items.has(b) or min_distance(a, b) > WAR_RANGE:
+		if not items.has(a) or not items.has(b) or not can_fight(a, b):
 			continue
 		var aa: int = int(items[a].get("army", 0))
 		var ab: int = int(items[b].get("army", 0))
@@ -447,7 +476,7 @@ func _collapse(day: int) -> void:
 		var winner := 0
 		var best_pop := -1
 		for other in items:
-			if int(other) == int(id) or relation(int(id), int(other)) != WAR or min_distance(int(id), int(other)) > WAR_RANGE:
+			if int(other) == int(id) or relation(int(id), int(other)) != WAR or not can_fight(int(id), int(other)):
 				continue
 			if int(items[other]["pop"]) > best_pop:
 				best_pop = int(items[other]["pop"])
@@ -493,7 +522,13 @@ func public(land: Callable = Callable()) -> Dictionary:
 				flat.append(c.x)
 				flat.append(c.y)
 			tl.append([int(id), int(area.get(int(id), 0)), flat])
-	return {"k": kl, "rel": rl, "log": history.duplicate(true), "terr": tl}
+	var nb: Array = []
+	if land.is_valid():
+		for i in range(ids.size()):
+			for j in range(i + 1, ids.size()):
+				if are_neighbors(int(ids[i]), int(ids[j]), land):
+					nb.append([int(ids[i]), int(ids[j])])
+	return {"k": kl, "rel": rl, "log": history.duplicate(true), "terr": tl, "nb": nb}
 
 
 func to_dict() -> Dictionary:
