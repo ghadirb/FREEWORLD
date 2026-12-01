@@ -21,3 +21,6 @@ func _boot() -> void:
 	app.set_script(ui_script)
 	app.name = "ClientApp"
 	add_child(app)
+	# خروجی فروشگاهی (مایکت/بازار): خریدها باید در شروع برنامه با فروشگاه هم‌گام شوند
+	if load("res://scripts/client/store_info.gd").available():
+		load("res://scripts/client/store_bridge.gd").ensure(get_tree().root)

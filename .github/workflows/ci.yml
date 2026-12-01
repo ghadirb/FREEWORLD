@@ -196,10 +196,117 @@ jobs:
           msg=$(tail -n 40 export.log 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g')
           echo "::error title=export ${{ matrix.preset }} failed::$msg"
 
+  store-apks:
+    name: Store build ${{ matrix.store }}
+    needs: tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        store: [myket, bazaar]
+    env:
+      MYKET_PUBLIC_KEY: ${{ secrets.MYKET_PUBLIC_KEY }}
+      BAZAAR_PUBLIC_KEY: ${{ secrets.BAZAAR_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and export templates
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          mv templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Prepare Android SDK and debug keystore
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;34.0.0" "platforms;android-34" "cmdline-tools;latest" >/dev/null
+          cp build_config/debug.keystore "$HOME/debug.keystore"
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.3.tres <<EOT
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$SDK"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOT
+      - name: Install the Android gradle build template and apply the store
+        run: |
+          mkdir -p android/build
+          unzip -q ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip -d android/build
+          echo "${GODOT_VERSION}.stable" > android/.build_version
+          touch android/build/.gdignore
+          python3 store/apply_store.py "${{ matrix.store }}"
+      - name: Import project
+        run: godot --headless --path . --import || true
+      - name: Export debug APK for the store
+        run: |
+          set -o pipefail
+          preset="Android Myket"; [ "${{ matrix.store }}" = "bazaar" ] && preset="Android Bazaar"
+          mkdir -p build/android
+          godot --headless --path . --export-debug "$preset" "build/android/freeworld-${{ matrix.store }}-debug.apk" 2>&1 | tee export.log
+          test -s "build/android/freeworld-${{ matrix.store }}-debug.apk"
+      - name: Verify the store wiring inside the APK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          apk="build/android/freeworld-${{ matrix.store }}-debug.apk"
+          "$SDK/build-tools/34.0.0/aapt2" dump badging "$apk" > badging.txt
+          grep -E "^package:" badging.txt
+          if [ "${{ matrix.store }}" = "myket" ]; then perm="ir.mservices.market.BILLING"; else perm="com.farsitel.bazaar.permission.PAY_THROUGH_BAZAAR"; fi
+          grep -q "uses-permission: name='$perm'" badging.txt
+          # خروجی هر فروشگاه نباید مجوز فروشگاه دیگر را داشته باشد
+          if [ "${{ matrix.store }}" = "myket" ]; then other="com.farsitel.bazaar.permission.PAY_THROUGH_BAZAAR"; else other="ir.mservices.market.BILLING"; fi
+          ! grep -q "uses-permission: name='$other'" badging.txt
+          "$SDK/build-tools/34.0.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -E "com.freeworld.store|FreeworldBilling" | head
+          unzip -l "$apk" | grep -c "classes" || true
+      - name: Export signed release APK (only when the keystore secrets exist)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::notice title=release signing skipped::secret ANDROID_KEYSTORE_BASE64 is empty or missing"
+            exit 0
+          fi
+          store="${{ matrix.store }}"
+          keyvar="MYKET_PUBLIC_KEY"; [ "$store" = "bazaar" ] && keyvar="BAZAAR_PUBLIC_KEY"
+          if [ -z "${!keyvar}" ]; then
+            echo "::warning title=$keyvar missing::the $store release APK is NOT built, because purchases would not work without the store public key"
+            exit 0
+          fi
+          set -o pipefail
+          preset="Android Myket"; [ "$store" = "bazaar" ] && preset="Android Bazaar"
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/release.keystore"
+          godot --headless --path . --export-release "$preset" "build/android/freeworld-$store.apk" 2>&1 | tee export-release.log
+          test -s "build/android/freeworld-$store.apk"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK/build-tools/34.0.0/apksigner" verify --print-certs "build/android/freeworld-$store.apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          rm -f "$RUNNER_TEMP/release.keystore"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freeworld-android-${{ matrix.store }}
+          path: build/android/
+      - name: Publish failure details
+        if: failure()
+        run: |
+          msg=$(tail -n 40 export.log 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=store build ${{ matrix.store }} failed::$msg"
+
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: export
+    needs: [export, store-apks]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

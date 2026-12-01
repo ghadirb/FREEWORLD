@@ -6,6 +6,8 @@ const Entitlements = preload("res://scripts/client/entitlements.gd")
 const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
 const VehicleSkins = preload("res://scripts/shared/vehicle_skins.gd")
 const Purchases = preload("res://scripts/client/purchases.gd")
+const StoreInfo = preload("res://scripts/client/store_info.gd")
+const StoreBridge = preload("res://scripts/client/store_bridge.gd")
 const Packs = preload("res://scripts/shared/blueprint_packs.gd")
 const FWConst = preload("res://scripts/core/const.gd")
 const Arenas = preload("res://scripts/server/arenas.gd")
@@ -3143,17 +3145,27 @@ func _fill_shop() -> void:
 		if Purchases.owned(str(pid)):
 			b = UiTheme.button(Loc.t("shop_owned"), Vector2(0, 48))
 			b.disabled = true
-		elif not Entitlements.PAYMENTS_ENABLED:
+		elif not Entitlements.payments_on():
 			b = UiTheme.button(Loc.t("shop_free_now"), Vector2(0, 48))
 			b.disabled = true
 		else:
-			b = UiTheme.button(Loc.t("shop_buy"), Vector2(0, 48))
+			var price: String = str(Purchases.store_prices.get(str(pid), ""))
+			b = UiTheme.button(Loc.t("shop_buy") + ((" — " + price) if price != "" else ""), Vector2(0, 48))
 			b.pressed.connect(func(): _shop_buy(str(pid)))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 
 
 func _shop_buy(pid: String) -> void:
+	# فروشگاه واقعی (مایکت/بازار) ناهمزمان است: نتیجه با سیگنال پل می‌آید.
+	if StoreInfo.available():
+		var started: Dictionary = _store_bridge().buy(pid)
+		if not bool(started["ok"]):
+			Sfx.play(self, "error")
+			toast(Loc.t("shop_err_" + str(started["error"])), Color("ff9a8a"))
+		else:
+			toast(Loc.t("shop_waiting"), Color("d6e4ff"))
+		return
 	var res: Dictionary = Purchases.buy(pid, Purchases.store_gateway)
 	if not bool(res["ok"]):
 		Sfx.play(self, "error")
@@ -3166,7 +3178,36 @@ func _shop_buy(pid: String) -> void:
 
 
 ## بازیابی خریدها از فروشگاه واقعی؛ تا وصل نشده فهرست خالی است و چیزی تغییر نمی‌کند.
+func _store_bridge() -> Node:
+	var b: Node = StoreBridge.ensure(get_tree().root)
+	if not b.purchase_done.is_connected(_on_store_purchase):
+		b.purchase_done.connect(_on_store_purchase)
+	if not b.synced.is_connected(_on_store_synced):
+		b.synced.connect(_on_store_synced)
+	return b
+
+
+func _on_store_purchase(_pid: String, ok: bool, error: String) -> void:
+	if ok:
+		Sfx.play(self, "click")
+		toast(Loc.t("shop_bought"), Color("9be3a0"))
+	elif error != "canceled":
+		Sfx.play(self, "error")
+		toast(Loc.t("shop_err_" + error), Color("ff9a8a"))
+	_fill_shop()
+	_fill_wardrobe()
+
+
+func _on_store_synced(_granted: int, _revoked: int) -> void:
+	_fill_shop()
+	_fill_wardrobe()
+
+
 func _shop_restore() -> void:
+	if StoreInfo.available():
+		_store_bridge().refresh()
+		toast(Loc.t("shop_waiting"), Color("d6e4ff"))
+		return
 	var n := Purchases.restore(Purchases.store_owned_ids())
 	toast(Loc.fmt("shop_restored", [n]), Color("9be3a0"))
 	_fill_shop()

@@ -89,7 +89,7 @@ static func grant(product_id: String) -> bool:
 
 ## خرید با درگاه: gateway.call(product_id) -> bool (true = پرداخت تأیید شد). خروجی: {ok} یا {ok:false, error}.
 ## خطاها: bad_product | already_owned | payments_off | no_gateway | payment_failed.
-static func buy(product_id: String, gateway: Callable, payments_enabled: bool = Entitlements.PAYMENTS_ENABLED) -> Dictionary:
+static func buy(product_id: String, gateway: Callable, payments_enabled: bool = Entitlements.payments_on()) -> Dictionary:
 	if not has(product_id):
 		return {"ok": false, "error": "bad_product"}
 	if owned(product_id):
@@ -110,3 +110,46 @@ static func restore(product_ids: Array) -> int:
 		if has(str(pid)) and grant(str(pid)):
 			n += 1
 	return n
+
+
+## قیمت‌های گزارش‌شده از فروشگاه واقعی: {شناسهٔ محصول: "متن قیمت"}؛ فقط برای نمایش (قیمت اصلی در پنل فروشگاه است).
+static var store_prices: Dictionary = {}
+
+
+## حق استفادهٔ محصول را برمی‌دارد (مثلاً پس از عودت وجه در فروشگاه).
+static func revoke(product_id: String) -> bool:
+	var p: Dictionary = products().get(product_id, {})
+	if p.is_empty():
+		return false
+	var ref := str(p["ref"])
+	match str(p["kind"]):
+		"pack":
+			Entitlements._remove(Entitlements.PACK_KEY, ref)
+		"style":
+			Entitlements._remove(Entitlements.STYLE_KEY, ref)
+		"vpack":
+			Entitlements._remove(Entitlements.VPACK_KEY, ref)
+		"world":
+			Entitlements._remove(Entitlements.KEY, ref)
+		"flag":
+			Entitlements._remove(Entitlements.FLAG_KEY, ref)
+	return not owned(product_id)
+
+
+## هم‌گام‌سازی با فهرست «معتبر» فروشگاه (فقط پس از پاسخ موفق فروشگاه صدا زده شود): خریدهای فروشگاه اعمال و
+## موردهایی که فروشگاه دیگر نمی‌شناسد (عودت وجه) برداشته می‌شوند. خروجی: {granted, revoked}.
+static func sync_with_store(owned_ids: Array) -> Dictionary:
+	var granted := 0
+	var revoked := 0
+	var ids: Array = []
+	for i in owned_ids:
+		ids.append(str(i))
+	for pid in products():
+		var has_it: bool = ids.has(str(pid))
+		if has_it and not owned(str(pid)):
+			if grant(str(pid)):
+				granted += 1
+		elif not has_it and owned(str(pid)):
+			if revoke(str(pid)):
+				revoked += 1
+	return {"granted": granted, "revoked": revoked}

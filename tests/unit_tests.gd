@@ -23,6 +23,8 @@ const ScenarioApply = preload("res://scripts/server/scenario_apply.gd")
 const Entitlements = preload("res://scripts/client/entitlements.gd")
 const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
 const Purchases = preload("res://scripts/client/purchases.gd")
+const StoreInfoT = preload("res://scripts/client/store_info.gd")
+const StoreBridgeT = preload("res://scripts/client/store_bridge.gd")
 const VehicleSkins = preload("res://scripts/shared/vehicle_skins.gd")
 const AvatarT = preload("res://scripts/client/avatar.gd")
 const Loc = preload("res://scripts/client/loc.gd")
@@ -94,6 +96,7 @@ func _init() -> void:
 	test_family_guard()
 	test_alien_ships()
 	test_wardrobe_and_purchases()
+	test_store_sync()
 	test_vehicle_skins_and_shop()
 	test_world_slots_plus()
 	test_group_race()
@@ -8605,3 +8608,29 @@ func test_character_night_danger() -> void:
 	Loc.lang = "fa"
 	check(ok3, "night danger texts exist in Persian and English")
 	check(Loc.fmt("msg_ai_night_flee", ["Ali", ""]).contains("Ali"), "the night flight message formats with the event's two fields")
+
+
+func test_store_sync() -> void:
+	print("-- store sync (Myket / Bazaar bridge, pure logic)")
+	Settings.persist = false
+	for k in [Entitlements.KEY, Entitlements.PACK_KEY, Entitlements.STYLE_KEY, Entitlements.FLAG_KEY, Entitlements.VPACK_KEY]:
+		Settings.set_value(k, [])
+	check(not StoreInfoT.available() and StoreInfoT.store_name() == "", "no store plugin outside store builds")
+	check(not Entitlements.payments_on(), "payments stay off without the store plugin, so nothing is locked")
+	var skus: Array = StoreBridgeT.sku_list()
+	check(skus.has("style_royal") and skus.has("ads_free") and skus.has("pro_build") and skus.size() == Purchases.products().size(), "the sku list covers every product")
+	var sku_ok := true
+	for sk in skus:
+		var re := RegEx.new()
+		re.compile("^[a-z0-9_]+$")
+		sku_ok = sku_ok and re.search(str(sk)) != null and str(sk).length() <= 40
+	check(sku_ok, "every product id is a plain lowercase store sku")
+	var r1: Dictionary = Purchases.sync_with_store(["style_royal", "ads_free", "nope"])
+	check(int(r1["granted"]) == 2 and int(r1["revoked"]) == 0 and Entitlements.style_owned("royal") and Entitlements.flag_owned("ads_free"), "sync grants what the store reports and ignores unknown ids")
+	var r2: Dictionary = Purchases.sync_with_store(["ads_free"])
+	check(int(r2["revoked"]) == 1 and not Entitlements.style_owned("royal") and Entitlements.flag_owned("ads_free"), "sync revokes a refunded product and keeps the rest")
+	var r3: Dictionary = Purchases.sync_with_store(["ads_free"])
+	check(int(r3["granted"]) == 0 and int(r3["revoked"]) == 0, "syncing twice changes nothing")
+	check(not Purchases.revoke("nope"), "revoking an unknown product does nothing")
+	for k in [Entitlements.KEY, Entitlements.PACK_KEY, Entitlements.STYLE_KEY, Entitlements.FLAG_KEY, Entitlements.VPACK_KEY]:
+		Settings.set_value(k, [])

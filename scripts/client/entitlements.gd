@@ -4,12 +4,18 @@ extends RefCounted
 ## PAYMENTS_ENABLED را روشن کنید و پس از تأیید خرید unlock(id) را صدا بزنید. جهان‌های رایگان همیشه باز هستند.
 
 const Settings = preload("res://scripts/client/settings.gd")
+const StoreInfo = preload("res://scripts/client/store_info.gd")
 const Scenarios = preload("res://scripts/shared/scenarios.gd")
 const Packs = preload("res://scripts/shared/blueprint_packs.gd")
 const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
 const VehicleSkins = preload("res://scripts/shared/vehicle_skins.gd")
 
 const PAYMENTS_ENABLED := false
+## پرداخت فقط وقتی روشن است که خروجی فروشگاهی (مایکت/بازار) با پلاگین پرداخت ساخته شده باشد؛ در بقیهٔ خروجی‌ها همه‌چیز باز می‌ماند.
+static func payments_on() -> bool:
+	return PAYMENTS_ENABLED or StoreInfo.available()
+
+
 const KEY := "unlocked_worlds"
 const PACK_KEY := "unlocked_packs"
 const STYLE_KEY := "unlocked_styles"
@@ -20,7 +26,7 @@ const VPACK_KEY := "unlocked_vehicle_packs"
 static func is_unlocked(id: String) -> bool:
 	if id == "" or not Scenarios.is_premium(id):
 		return true
-	if not PAYMENTS_ENABLED:
+	if not payments_on():
 		return true
 	var v = Settings.get_value(KEY, [])
 	return typeof(v) == TYPE_ARRAY and (v as Array).has(id)
@@ -39,7 +45,7 @@ static func unlock(id: String) -> void:
 
 ## بستهٔ طرح‌ها (قلعه، روستا، شهرک): همان قاعدهٔ جهان‌ها؛ تا درگاه پرداخت وصل نشده همه باز است.
 static func pack_unlocked(id: String) -> bool:
-	if not Packs.is_premium(id) or not PAYMENTS_ENABLED:
+	if not Packs.is_premium(id) or not payments_on():
 		return true
 	var v = Settings.get_value(PACK_KEY, [])
 	return typeof(v) == TYPE_ARRAY and (v as Array).has(id)
@@ -61,6 +67,13 @@ static func unlock_pack(id: String) -> void:
 static func _list(key: String) -> Array:
 	var v = Settings.get_value(key, [])
 	return (v as Array).duplicate() if typeof(v) == TYPE_ARRAY else []
+
+
+static func _remove(key: String, id: String) -> void:
+	var arr: Array = _list(key)
+	if arr.has(id):
+		arr.erase(id)
+		Settings.set_value(key, arr)
 
 
 static func _add(key: String, id: String) -> void:
@@ -99,7 +112,7 @@ static func set_flag(id: String) -> void:
 
 ## بستهٔ استایل (royal/wizard/neon): تا درگاه پرداخت وصل نشده همه باز است (مثل جهان‌ها و بستهٔ طرح‌ها).
 static func style_unlocked(id: String) -> bool:
-	if not Cosmetics.PACKS.has(id) or not PAYMENTS_ENABLED:
+	if not Cosmetics.PACKS.has(id) or not payments_on():
 		return true
 	return style_owned(id)
 
@@ -124,7 +137,7 @@ static func unlock_vpack(id: String) -> void:
 
 ## بستهٔ ظاهر وسیله: تا درگاه پرداخت وصل نشده همه باز است.
 static func vpack_unlocked(id: String) -> bool:
-	if not VehicleSkins.PACKS.has(id) or not PAYMENTS_ENABLED:
+	if not VehicleSkins.PACKS.has(id) or not payments_on():
 		return true
 	return vpack_owned(id)
 
@@ -142,7 +155,7 @@ const MORE_WORLDS := "more_worlds"
 
 ## ظرفیت جهان بیشتر: با خرید، یا تا درگاه پرداخت وصل نشده برای همه.
 static func more_worlds_open() -> bool:
-	return not PAYMENTS_ENABLED or flag_owned(MORE_WORLDS)
+	return not payments_on() or flag_owned(MORE_WORLDS)
 
 
 # ---- ابزار ساخت حرفه‌ای (B2): جعبهٔ کپی/چسباندن/پر کردن ۳۲ به‌جای ۱۶ ----
@@ -152,4 +165,4 @@ const PRO_BUILD := "pro_build"
 
 ## مجاز بودن ابزار حرفه‌ای: با خرید، یا تا درگاه پرداخت وصل نشده برای همه. جعبهٔ ۱۶ همیشه رایگان می‌ماند.
 static func pro_build_open() -> bool:
-	return not PAYMENTS_ENABLED or flag_owned(PRO_BUILD)
+	return not payments_on() or flag_owned(PRO_BUILD)
