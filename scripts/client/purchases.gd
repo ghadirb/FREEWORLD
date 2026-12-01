@@ -12,6 +12,18 @@ const VehicleSkins = preload("res://scripts/shared/vehicle_skins.gd")
 
 const AD_FREE := "ads_free"
 
+## محصولاتی که تا وقتی ویژگی‌شان در بازی نیست در فروشگاه واقعی فروخته نمی‌شوند («بدون تبلیغ» تا آمدن ویدیوی پاداشی بی‌اثر است).
+const NOT_FOR_SALE_YET := ["ads_free"]
+
+
+static func for_sale() -> Array:
+	var out: Array = []
+	for pid in products():
+		if not NOT_FOR_SALE_YET.has(str(pid)):
+			out.append(str(pid))
+	out.sort()
+	return out
+
 ## درگاه فروشگاه واقعی (مرحلهٔ C): Callable(product_id) -> bool. تا وصل نشده خالی است و خرید با no_gateway رد می‌شود.
 static var store_gateway: Callable = Callable()
 ## فهرست شناسهٔ محصول‌هایی که فروشگاه واقعی می‌گوید کاربر دارد (برای restore). Callable() -> Array؛ تا وصل نشده خالی.

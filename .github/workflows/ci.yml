@@ -265,7 +265,7 @@ jobs:
           grep -q "uses-permission: name='$perm'" badging.txt
           # خروجی هر فروشگاه نباید مجوز فروشگاه دیگر را داشته باشد
           if [ "${{ matrix.store }}" = "myket" ]; then other="com.farsitel.bazaar.permission.PAY_THROUGH_BAZAAR"; else other="ir.mservices.market.BILLING"; fi
-          ! grep -q "uses-permission: name='$other'" badging.txt
+          if grep -q "uses-permission: name='$other'" badging.txt; then echo "::error::the $other permission leaked into the ${{ matrix.store }} build"; exit 1; fi
           "$SDK/build-tools/34.0.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -E "com.freeworld.store|FreeworldBilling" | head
           unzip -l "$apk" | grep -c "classes" || true
       - name: Export signed release APK (only when the keystore secrets exist)

@@ -3129,6 +3129,8 @@ func _fill_shop() -> void:
 	var keys: Array = prods.keys()
 	keys.sort()
 	for pid in keys:
+		if Entitlements.payments_on() and Purchases.NOT_FOR_SALE_YET.has(str(pid)):
+			continue
 		var p: Dictionary = prods[pid]
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 2)

@@ -8618,7 +8618,7 @@ func test_store_sync() -> void:
 	check(not StoreInfoT.available() and StoreInfoT.store_name() == "", "no store plugin outside store builds")
 	check(not Entitlements.payments_on(), "payments stay off without the store plugin, so nothing is locked")
 	var skus: Array = StoreBridgeT.sku_list()
-	check(skus.has("style_royal") and skus.has("ads_free") and skus.has("pro_build") and skus.size() == Purchases.products().size(), "the sku list covers every product")
+	check(skus.has("style_royal") and skus.has("pro_build") and not skus.has("ads_free") and skus.size() == Purchases.products().size() - 1, "the sku list covers every product that is for sale (not the ads-free flag)")
 	var sku_ok := true
 	for sk in skus:
 		var re := RegEx.new()
@@ -8631,6 +8631,7 @@ func test_store_sync() -> void:
 	check(int(r2["revoked"]) == 1 and not Entitlements.style_owned("royal") and Entitlements.flag_owned("ads_free"), "sync revokes a refunded product and keeps the rest")
 	var r3: Dictionary = Purchases.sync_with_store(["ads_free"])
 	check(int(r3["granted"]) == 0 and int(r3["revoked"]) == 0, "syncing twice changes nothing")
+	check(str(StoreBridgeT.new().buy("ads_free")["error"]) == "no_gateway" and not Purchases.for_sale().has("ads_free"), "the ads-free flag is not sold yet")
 	check(not Purchases.revoke("nope"), "revoking an unknown product does nothing")
 	for k in [Entitlements.KEY, Entitlements.PACK_KEY, Entitlements.STYLE_KEY, Entitlements.FLAG_KEY, Entitlements.VPACK_KEY]:
 		Settings.set_value(k, [])

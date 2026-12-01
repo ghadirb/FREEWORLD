@@ -39,15 +39,13 @@ func _ready() -> void:
 
 
 static func sku_list() -> Array:
-	var out: Array = Purchases.products().keys()
-	out.sort()
-	return out
+	return Purchases.for_sale()
 
 
 func buy(product_id: String) -> Dictionary:
 	if _plugin == null:
 		return {"ok": false, "error": "no_gateway"}
-	if not Purchases.has(product_id):
+	if not Purchases.has(product_id) or Purchases.NOT_FOR_SALE_YET.has(product_id):
 		return {"ok": false, "error": "bad_product"}
 	if Purchases.owned(product_id):
 		return {"ok": false, "error": "already_owned"}
