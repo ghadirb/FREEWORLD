@@ -5,7 +5,7 @@
 
 A shared 3D open-world sandbox (Godot 4.3) with an authoritative dedicated server, Persian-first UI (English included) and Android as the primary target.
 
-## وضعیت (v0.3.0)
+## وضعیت (v1.0.0)
 
 | بخش | وضعیت |
 |---|---|
@@ -17,7 +17,7 @@ A shared 3D open-world sandbox (Godot 4.3) with an authoritative dedicated serve
 | کلاینت: Life Mode و World Mode، لمسی و ماوس/کیبورد، چت، فارسی RTL | ✅ رندر واقعی و اسکرین‌شات در CI؛ ⚠️ روی گوشی واقعی آزموده نشده |
 | خروجی Android (APK دیباگ)، Linux، Windows با GitHub Actions | ✅ ساخته می‌شود؛ ⚠️ نصب روی گوشی واقعی انجام نشده |
 | حالت آفلاین/تک‌نفره و چندنفرهٔ محلی بدون VPS | ✅ سرور محلی و ذخیره‌سازی جهان روی دستگاه |
-| پرداخت درون‌برنامه‌ای مایکت و بازار (دو خروجی جدا) | ✅ ساخته می‌شود؛ ⚠️ خرید واقعی روی گوشی آزموده نشده — [docs/STORES.md](docs/STORES.md) |
+| پرداخت درون‌برنامه‌ای مایکت و بازار (دو خروجی جدا) | ✅ ساخته می‌شود؛ ✅ خرید واقعی مایکت روی گوشی آزموده شد (بازار هنوز نه) — [docs/STORES.md](docs/STORES.md) |
 
 جزئیات: [docs/MVP_ACCEPTANCE.md](docs/MVP_ACCEPTANCE.md) · [docs/NETWORK_ARCHITECTURE.md](docs/NETWORK_ARCHITECTURE.md) · [docs/ROADMAP.md](docs/ROADMAP.md)
 

@@ -3,8 +3,8 @@ extends RefCounted
 
 const PROTOCOL_VERSION := 70
 # نسخهٔ برنامه (باید با version/name و version/code در export_presets.cfg یکی باشد؛ تست واحد بررسی می‌کند).
-const APP_VERSION := "0.3.0"
-const APP_VERSION_CODE := 3
+const APP_VERSION := "1.0.0"
+const APP_VERSION_CODE := 4
 # ترافیک شبکه با DTLS رمز می‌شود (نسخهٔ ۴ به بعد). فقط برای عیب‌یابی خاموش شود.
 const USE_DTLS := true
 const DEFAULT_PORT := 7777
