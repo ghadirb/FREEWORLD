@@ -35,6 +35,9 @@ const Packs = preload("res://scripts/shared/blueprint_packs.gd")
 const Blueprints = preload("res://scripts/server/blueprints.gd")
 const WorldPreview = preload("res://scripts/client/world_preview.gd")
 const WorldGallery = preload("res://scripts/client/world_gallery.gd")
+const HelpContent = preload("res://scripts/client/help_content.gd")
+const HelpPanel = preload("res://scripts/client/help_panel.gd")
+const MenuScreenT = preload("res://scripts/client/menu_screen.gd")
 
 var _fail := 0
 var _pass := 0
@@ -97,6 +100,7 @@ func _init() -> void:
 	test_alien_ships()
 	test_wardrobe_and_purchases()
 	test_store_sync()
+	test_help_and_version()
 	test_vehicle_skins_and_shop()
 	test_world_slots_plus()
 	test_group_race()
@@ -8635,3 +8639,65 @@ func test_store_sync() -> void:
 	check(not Purchases.revoke("nope"), "revoking an unknown product does nothing")
 	for k in [Entitlements.KEY, Entitlements.PACK_KEY, Entitlements.STYLE_KEY, Entitlements.FLAG_KEY, Entitlements.VPACK_KEY]:
 		Settings.set_value(k, [])
+
+
+func test_help_and_version() -> void:
+	print("-- help, tutorial and release version")
+	# نسخهٔ برنامه در همهٔ presetهای اندروید با ثابت‌های کد یکی است
+	var txt := FileAccess.get_file_as_string("res://export_presets.cfg")
+	var names := RegEx.create_from_string("version/name=\"([^\"]*)\"").search_all(txt)
+	var codes := RegEx.create_from_string("version/code=(\\d+)").search_all(txt)
+	var ok := names.size() >= 1 and codes.size() == names.size()
+	for m in names:
+		ok = ok and m.get_string(1) == FWConst.APP_VERSION
+	for m in codes:
+		ok = ok and int(m.get_string(1)) == FWConst.APP_VERSION_CODE
+	check(ok, "every export preset has the same version name and code as FWConst")
+	# راهنما برای هر دو زبان کامل و هم‌شکل است
+	var saved := Loc.lang
+	var shapes := {}
+	for lg in ["fa", "en"]:
+		Loc.lang = lg
+		var tp: Array = HelpContent.topics()
+		var good := tp.size() >= 10
+		var ids := []
+		for t in tp:
+			good = good and t.size() == 3 and str(t[1]).length() > 2 and str(t[2]).length() > 20
+			ids.append(str(t[0]))
+		check(good, "help topics are filled in (%s)" % lg)
+		var tu: Array = HelpContent.tutorial()
+		var tgood := tu.size() >= 4
+		for st in tu:
+			tgood = tgood and st.size() == 2 and str(st[0]).length() > 2 and str(st[1]).length() > 20
+		check(tgood, "tutorial steps are filled in (%s)" % lg)
+		shapes[lg] = [ids, tu.size()]
+		for k in ["help_btn", "help_title", "tutorial_btn", "tut_prev", "tut_next", "tut_skip", "tut_done", "version_label"]:
+			check(Loc.t(k) != k, "loc key %s exists (%s)" % [k, lg])
+	check(shapes["fa"] == shapes["en"], "Persian and English help have the same topics and tutorial length")
+	Loc.lang = saved
+	# پنجره‌ها ساخته می‌شوند و آموزش تا آخر می‌رود و بسته می‌شود
+	var h: Control = HelpPanel.make_help()
+	root.add_child(h)
+	check(h.get_child_count() > 0, "help panel builds")
+	h.queue_free()
+	var tour: Control = HelpPanel.make_tutorial()
+	root.add_child(tour)
+	var closed := [false]
+	tour.closed.connect(func(): closed[0] = true)
+	for i in HelpContent.tutorial().size():
+		tour._tour_go(i)
+	tour._tour_go(HelpContent.tutorial().size())
+	check(closed[0], "tutorial closes after the last step")
+	# صفحهٔ اصلی با دکمه‌های راهنما/آموزش ساخته می‌شود؛ بار اول آموزش خودکار باز می‌شود
+	Settings.persist = false
+	Settings.set_value("tutorial_seen", false)
+	var menu: Control = MenuScreenT.new()
+	root.add_child(menu)
+	menu._open_tutorial()   # در اجرای واقعی این را call_deferred بار اول انجام می‌دهد
+	var has_tour := false
+	for c in menu.get_children():
+		if c.has_signal("closed") and c.has_method("_tour_go"):
+			has_tour = true
+	check(has_tour, "main screen builds with help buttons and can open the tutorial")
+	menu.queue_free()
+	Settings.set_value("tutorial_seen", true)

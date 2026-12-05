@@ -2,6 +2,7 @@ extends CanvasLayer
 ## رابط درون‌بازی: نوار بالا، دکمه‌ها، پالت ساخت، پنل ساختمان، چت، پنل مدیر، منو و جوی‌استیک.
 
 const Story = preload("res://scripts/shared/story.gd")
+const HelpPanel = preload("res://scripts/client/help_panel.gd")
 const Entitlements = preload("res://scripts/client/entitlements.gd")
 const Cosmetics = preload("res://scripts/shared/cosmetics.gd")
 const VehicleSkins = preload("res://scripts/shared/vehicle_skins.gd")
@@ -3255,6 +3256,12 @@ func _build_menu_panel() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): quality_changed.emit(i))
 		q.add_child(b)
+	var hlp := UiTheme.button(Loc.t("help_btn"), Vector2(0, 60))
+	hlp.pressed.connect(func():
+		Sfx.play(self, "click")
+		_menu_panel.visible = false
+		_open_help())
+	v.add_child(hlp)
 	var wd := UiTheme.button(Loc.t("btn_wardrobe"), Vector2(0, 60))
 	wd.pressed.connect(func():
 		Sfx.play(self, "click")
@@ -3281,6 +3288,21 @@ func _build_menu_panel() -> void:
 
 
 # ---------------- رفتار ----------------
+
+## راهنمای درون‌بازی (همان پنجرهٔ صفحهٔ اصلی)؛ دکمهٔ «آموزش» آن، تور مرحله‌ای را روی HUD نشان می‌دهد.
+func _open_help() -> void:
+	var h := HelpPanel.make_help()
+	h.tutorial_requested.connect(func():
+		h.queue_free()
+		_show_overlay(HelpPanel.make_tutorial()))
+	_show_overlay(h)
+
+
+func _show_overlay(o: Control) -> void:
+	root.add_child(o)
+	_interactive.append(o)   # لمس زیر پنجره به جهان نمی‌رسد
+
+
 
 ## سفر سیاره‌ای: پیش از پرداخت هزینه، وجود/ساخت‌پذیری جهان مقصد بررسی می‌شود تا بار مسافر گم نشود.
 func _request_voyage(dest: String) -> void:

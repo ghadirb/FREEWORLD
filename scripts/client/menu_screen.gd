@@ -10,6 +10,7 @@ const Scenarios = preload("res://scripts/shared/scenarios.gd")
 const Entitlements = preload("res://scripts/client/entitlements.gd")
 const WorldGallery = preload("res://scripts/client/world_gallery.gd")
 const FWConst = preload("res://scripts/core/const.gd")
+const HelpPanel = preload("res://scripts/client/help_panel.gd")
 
 signal connect_requested(host: String, port: int, player_name: String, secret: String)
 signal language_toggled
@@ -138,14 +139,33 @@ func _ready() -> void:
 		Settings.clear_pins()
 		set_status(Loc.t("certs_forgotten")))
 	right.add_child(forget)
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", 8)
+	right.add_child(hrow)
+	var help_btn := UiTheme.button(Loc.t("help_btn"), Vector2(0, 50))
+	help_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	help_btn.pressed.connect(_open_help)
+	hrow.add_child(help_btn)
+	var tut_btn := UiTheme.button(Loc.t("tutorial_btn"), Vector2(0, 50))
+	tut_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tut_btn.pressed.connect(_open_tutorial)
+	hrow.add_child(tut_btn)
 	var lang := UiTheme.button(Loc.t("language"), Vector2(0, 50))
 	lang.pressed.connect(func(): language_toggled.emit())
 	right.add_child(lang)
+	var ver := Label.new()
+	ver.text = "%s %s" % [Loc.t("version_label"), Loc.digits(FWConst.APP_VERSION)]
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ver.modulate = Color(1, 1, 1, 0.45)
+	right.add_child(ver)
 	_discovery = LanDiscovery.new()
 	add_child(_discovery)
 	_discovery.games_changed.connect(_refresh_games)
 	_discovery.start_listening()
 	_refresh_games()
+	# بار اول اجرا: آموزش کوتاه (بعداً از دکمهٔ «آموزش» دوباره دیده می‌شود)
+	if not bool(Settings.get_value("tutorial_seen", false)):
+		_open_tutorial.call_deferred()
 
 
 # ---- انتخاب و مدیریت جهان‌های آفلاین ----
@@ -410,3 +430,17 @@ func _on_connect() -> void:
 	Settings.set_value("port", p)
 	set_status(Loc.t("connecting"))
 	connect_requested.emit(h, p, n, _secret.text)
+
+
+func _open_help() -> void:
+	var h := HelpPanel.make_help()
+	h.tutorial_requested.connect(func():
+		h.queue_free()
+		_open_tutorial())
+	add_child(h)
+
+
+func _open_tutorial() -> void:
+	var t := HelpPanel.make_tutorial()
+	t.closed.connect(func(): Settings.set_value("tutorial_seen", true))
+	add_child(t)
