@@ -5,7 +5,7 @@
 
 A shared 3D open-world sandbox (Godot 4.3) with an authoritative dedicated server, Persian-first UI (English included) and Android as the primary target.
 
-## وضعیت (v1.0.0)
+## وضعیت (v1.0.1)
 
 | بخش | وضعیت |
 |---|---|

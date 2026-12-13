@@ -35,6 +35,7 @@ var _beacon: Node = null  # پخش آدرس بازی در شبکهٔ محلی
 var _local: bool = false
 var _hosting: bool = false
 var _open_creator: bool = false   # پس از ورود، پنل بازی‌ساز باز شود
+var _attempt: int = 0
 
 
 func _ready() -> void:
@@ -139,8 +140,10 @@ func _start_connect(host: String, port: int, player_name: String, secret: String
 	if menu != null:
 		menu.set_busy(true)
 		menu.set_status(Loc.t("connecting"))
+	_attempt += 1
+	var attempt := _attempt
 	get_tree().create_timer(10.0).timeout.connect(func():
-		if client != null and not client.is_logged_in and not _in_game and menu != null:
+		if attempt == _attempt and client != null and not client.is_logged_in and not _in_game and menu != null:
 			_show_menu(Loc.t("connect_failed"), true))
 
 

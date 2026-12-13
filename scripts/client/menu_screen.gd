@@ -1,5 +1,6 @@
 extends Control
-## صفحهٔ اصلی: نام، آدرس سرور و اتصال.
+## صفحهٔ اصلی: شروع بازی (آفلاین) و بازی گروهی اختیاری روی Wi‑Fi / هات‌اسپات.
+## بازی هیچ سرور اینترنتی ندارد؛ آدرس دستی پنهان است و ورودی ناقص هرگز به‌عنوان خطای اتصال نشان داده نمی‌شود.
 
 const Loc = preload("res://scripts/client/loc.gd")
 const UiTheme = preload("res://scripts/client/ui_theme.gd")
@@ -24,6 +25,8 @@ var _port: LineEdit
 var _secret: LineEdit
 var _status: Label
 var _connect: Button
+var _manual_box: VBoxContainer
+var _manual_toggle: Button
 var _games_box: VBoxContainer
 var _discovery: Node
 var _worlds: Array = []
@@ -100,10 +103,6 @@ func _ready() -> void:
 	creator.add_theme_font_size_override("font_size", 24)
 	creator.pressed.connect(func(): _emit_local(creator_requested))
 	left.add_child(creator)
-	var host_btn := UiTheme.button(Loc.t("host"), Vector2(0, 66))
-	host_btn.add_theme_font_size_override("font_size", 26)
-	host_btn.pressed.connect(func(): _emit_local(host_requested))
-	left.add_child(host_btn)
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -111,7 +110,23 @@ func _ready() -> void:
 	left.add_child(_status)
 	_build_world_picker(left)
 
-	# ---- ستون دوم: بازی‌های شبکهٔ محلی، اتصال دستی، زبان ----
+	# ---- ستون دوم: بازی گروهی (اختیاری)، راهنما، زبان ----
+	var ft := Label.new()
+	ft.text = Loc.t("friends_title")
+	ft.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ft.add_theme_font_size_override("font_size", 28)
+	right.add_child(ft)
+	var note := Label.new()
+	note.text = Loc.t("friends_note")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.modulate = Color(1, 1, 1, 0.6)
+	note.add_theme_font_size_override("font_size", 18)
+	right.add_child(note)
+	var host_btn := UiTheme.button(Loc.t("host"), Vector2(0, 62))
+	host_btn.add_theme_font_size_override("font_size", 24)
+	host_btn.pressed.connect(func(): _emit_local(host_requested))
+	right.add_child(host_btn)
 	var gt := Label.new()
 	gt.text = Loc.t("join_title")
 	gt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -120,25 +135,29 @@ func _ready() -> void:
 	_games_box = VBoxContainer.new()
 	_games_box.add_theme_constant_override("separation", 6)
 	right.add_child(_games_box)
-	var mt := Label.new()
-	mt.text = Loc.t("join_manual")
-	mt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mt.modulate = Color(1, 1, 1, 0.8)
-	right.add_child(mt)
-	_host = _field(right, Loc.t("server"), str(Settings.get_value("host", "192.168.")))
-	_port = _field(right, Loc.t("port"), str(Settings.get_value("port", 7777)))
-	_secret = _field(right, Loc.t("secret"), "")
+	_manual_toggle = UiTheme.button(Loc.t("join_manual"), Vector2(0, 46))
+	_manual_toggle.add_theme_font_size_override("font_size", 18)
+	_manual_toggle.pressed.connect(func(): show_manual(not _manual_box.visible))
+	right.add_child(_manual_toggle)
+	_manual_box = VBoxContainer.new()
+	_manual_box.add_theme_constant_override("separation", 6)
+	_manual_box.visible = false
+	right.add_child(_manual_box)
+	var saved_host := str(Settings.get_value("host", ""))
+	_host = _field(_manual_box, Loc.t("server"), saved_host if is_complete_address(saved_host) else "")
+	_port = _field(_manual_box, Loc.t("port"), str(Settings.get_value("port", FWConst.DEFAULT_PORT)))
+	_secret = _field(_manual_box, Loc.t("secret"), "")
 	_secret.secret = true
-	_connect = UiTheme.button(Loc.t("connect"), Vector2(0, 58))
-	_connect.add_theme_font_size_override("font_size", 26)
+	_connect = UiTheme.button(Loc.t("connect"), Vector2(0, 54))
+	_connect.add_theme_font_size_override("font_size", 24)
 	_connect.pressed.connect(_on_connect)
-	right.add_child(_connect)
+	_manual_box.add_child(_connect)
 	var forget := UiTheme.button(Loc.t("forget_certs"), Vector2(0, 44))
 	forget.add_theme_font_size_override("font_size", 18)
 	forget.pressed.connect(func():
 		Settings.clear_pins()
 		set_status(Loc.t("certs_forgotten")))
-	right.add_child(forget)
+	_manual_box.add_child(forget)
 	var hrow := HBoxContainer.new()
 	hrow.add_theme_constant_override("separation", 8)
 	right.add_child(hrow)
@@ -415,6 +434,31 @@ func prefill(player_name: String, host: String, port: int) -> void:
 	_port.text = str(port)
 
 
+## آدرس کامل؟ IPv4 با چهار بخش، یا نام دامنه (برای سرور آینده). «192.168.» ناقص است.
+static func is_complete_address(text: String) -> bool:
+	var t := text.strip_edges()
+	if t == "" or t.contains(" ") or t.begins_with(".") or t.ends_with("."):
+		return false
+	var parts := t.split(".")
+	var numeric := true
+	for part in parts:
+		if not part.is_valid_int():
+			numeric = false
+	if not numeric:
+		return t.contains(".") or t == "localhost"
+	if parts.size() != 4:
+		return false
+	for part in parts:
+		if int(part) < 0 or int(part) > 255:
+			return false
+	return true
+
+
+func show_manual(on: bool) -> void:
+	_manual_box.visible = on
+	_manual_toggle.text = Loc.t("join_manual_hide" if on else "join_manual")
+
+
 func _on_connect() -> void:
 	var n := _name.text.strip_edges()
 	var h := _host.text.strip_edges()
@@ -422,8 +466,13 @@ func _on_connect() -> void:
 	if n.length() < 3 or n.length() > 16:
 		set_status(Loc.err("bad_name"), true)
 		return
-	if h == "" or p <= 0 or p > 65535:
-		set_status(Loc.t("connect_failed"), true)
+	if not is_complete_address(h) or p <= 0 or p > 65535:
+		# بدون آدرس کامل: اگر دقیقاً یک بازی پیدا شده به همان می‌پیوندیم، وگرنه فقط راهنمایی (نه خطای سرور)
+		if h == "" and _discovery != null and _discovery.games.size() == 1:
+			var ip: String = str(_discovery.games.keys()[0])
+			_join_game(ip, int(_discovery.games[ip]["port"]))
+			return
+		set_status(Loc.t("join_need_address"))
 		return
 	Settings.set_value("name", n)
 	Settings.set_value("host", h)

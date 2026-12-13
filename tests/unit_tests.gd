@@ -8699,5 +8699,20 @@ func test_help_and_version() -> void:
 		if c.has_signal("closed") and c.has_method("_tour_go"):
 			has_tour = true
 	check(has_tour, "main screen builds with help buttons and can open the tutorial")
+	# بازبینی مایکت: «اتصال» بدون میزبان نباید خطای سرور بدهد
+	for bad in ["", "192.168.", "192.168.1", "999.1.1.1", "abc", "a b.com"]:
+		check(not MenuScreenT.is_complete_address(bad), "incomplete address refused: '%s'" % bad)
+	for good in ["192.168.43.1", "10.0.0.2", "play.example.com", "localhost"]:
+		check(MenuScreenT.is_complete_address(good), "complete address accepted: %s" % good)
+	if not menu.is_node_ready():
+		menu._ready()   # در حالت --script گره هنوز آماده نشده است
+	var sent := [0]
+	menu.connect_requested.connect(func(_h, _p, _n, _s): sent[0] += 1)
+	check(not menu._manual_box.visible, "the manual address box is hidden by default")
+	menu._name.text = "tester"
+	for bad_host in ["", "192.168."]:
+		menu._host.text = bad_host
+		menu._on_connect()
+		check(sent[0] == 0 and menu._status.text == Loc.t("join_need_address"), "join without a full address only shows guidance")
 	menu.queue_free()
 	Settings.set_value("tutorial_seen", true)
